@@ -98,6 +98,18 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   now denies `unsafe_op_in_unsafe_fn`, as `rulisp-runtime` did; it fires
   nowhere. No code changed and no public item moved; BOUNDARY §12 and
   docs/claims.md cite the shifted lines.
+- **The workflows name their actions by commit.** Every `uses:` in
+  ci.yml and blobs.yml is a full commit SHA with the tag in a trailing
+  comment, so a tag moved upstream no longer changes what CI or the
+  release workflow (which holds a write token) runs.
+  `dtolnay/rust-toolchain` is pinned to a commit of its `master` with
+  `toolchain: stable`, since its ref was also its toolchain selector.
+  `actions/checkout` moves from v4 to v5 (v5.1.0), the first major on
+  Node 24: every job warned that v4 targets the deprecated Node 20.
+  The two artifact actions stay on v4, pinned. ci.yml declares
+  `permissions: contents: read`, which was the repository's default
+  and is now in the tree. Moving a pin is a hand edit: no dependabot
+  configuration is added.
 
 ## 0.8.1 — 2026-11-24
 

@@ -11,6 +11,11 @@ on:
         required: false
         default: ''
 
+# the repository's default for the token is read-only already; this puts
+# it in the tree. The two `gh release download` steps need no more.
+permissions:
+  contents: read
+
 env:
   RULISP_FUZZ_SEED: ${{ github.event.inputs.fuzz_seed || '' }}
 
@@ -19,8 +24,10 @@ jobs:
     name: cargo tests (golden manifest + trybuild)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-15
+        with:
+          toolchain: stable
       - run: cargo test --workspace
       - name: build the ABI oracle (standalone crate)
         run: cargo build --manifest-path tests/m1-handwritten/Cargo.toml
@@ -37,7 +44,7 @@ jobs:
       # read the diff), `minor` in a 0.x+1 cycle, where Cargo's 0.x rule
       # would license breaks. rulisp::runtime is checked too until 1.0 hides it.
       - name: Rust API gate (cargo-semver-checks vs the crates.io release, as a patch)
-        uses: obi1kenobi/cargo-semver-checks-action@v2
+        uses: obi1kenobi/cargo-semver-checks-action@ca1782ea2c032f531b2c3fc696c447fa4962536d # v2.10
         with:
           package: rulisp-runtime,rulisp-macros,rulisp
           release-type: patch
@@ -50,7 +57,7 @@ jobs:
     name: MSRV (cargo check on the declared rust-version)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - run: |
           RV=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' crates/rulisp/Cargo.toml)
           echo "rust-version = $RV"
@@ -64,10 +71,12 @@ jobs:
     name: SBCL / Linux x86-64 (required)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0   # the previous release's tag, for make compat
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-15
+        with:
+          toolchain: stable
       - run: sudo apt-get update && sudo apt-get install -y sbcl
       # beta.quicklisp.org hiccups mid-install now and then (run 36388353221
       # lost a required job to it); a required job must not flake on the
@@ -151,8 +160,10 @@ jobs:
     name: CCL / Linux x86-64 (required)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-15
+        with:
+          toolchain: stable
       - name: install ccl
         run: |
           curl -sL -o ccl.tar.gz https://github.com/Clozure/ccl/releases/download/v1.13/ccl-1.13-linuxx86.tar.gz
@@ -184,8 +195,10 @@ jobs:
     name: SBCL / macOS arm64 (required)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-15
+        with:
+          toolchain: stable
       - run: brew install sbcl
       # beta.quicklisp.org hiccups mid-install now and then (run 36388353221
       # lost a required job to it); a required job must not flake on the
@@ -221,8 +234,10 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-15
+        with:
+          toolchain: stable
       - name: cargo tests (platform-independent)
         run: cargo test --workspace
       # BOUNDARY §7 on the host whose artifacts a release attaches: the
@@ -296,8 +311,10 @@ jobs:
     name: ECL / Linux (required)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-15
+        with:
+          toolchain: stable
       - run: sudo apt-get update && sudo apt-get install -y ecl sbcl
       # beta.quicklisp.org hiccups mid-install now and then (run 36388353221
       # lost a required job to it); a required job must not flake on the
@@ -341,8 +358,10 @@ jobs:
     name: SBCL / Linux aarch64 (required)
     runs-on: ubuntu-24.04-arm
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-15
+        with:
+          toolchain: stable
       - run: sudo apt-get update && sudo apt-get install -y sbcl
       # beta.quicklisp.org hiccups mid-install now and then (run 36388353221
       # lost a required job to it); a required job must not flake on the

@@ -60,17 +60,19 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ env.TAG }}
       # the audit as it is on the workflow's own ref (main, for a dispatch)
       # rather than the tag's copy, so a re-run for an existing tag gets a
       # fixed audit; on a tag push the two are the same tree
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           path: .tooling
           sparse-checkout: tools
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-15
+        with:
+          toolchain: stable
       - if: runner.os == 'Windows'
         run: rustup component add llvm-tools   # the audit reads PE imports with llvm-readobj
       - run: cargo build --release --locked -p wordbag -p rx -p wasm -p fetch
@@ -83,7 +85,7 @@ jobs:
             cp "$src" "blobs/${{ matrix.lib }}${c}-${{ matrix.suffix }}.${{ matrix.ext }}"
           done
           ls -la blobs/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: blobs-${{ matrix.suffix }}
           path: blobs/
@@ -93,15 +95,15 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ env.TAG }}
       # the audit as it is on the workflow's own ref, as in the build job
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           path: .tooling
           sparse-checkout: tools
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: blobs-*
           path: blobs
