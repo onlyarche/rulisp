@@ -51,6 +51,17 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   restart for a directory that has no Cargo.toml or no `[package]`
   name. No export is added. The main suite is 743 checks on SBCL and
   CCL (716) and 723 on ECL (696).
+- **A test pins the message of a panic whose payload is not a string.**
+  The runtime gives `std::panic::panic_any(7u8)` the message
+  `"panic (non-string payload)"`, and BOUNDARY §12 marked that branch
+  untested. tests/inbox-fixture gains the export `panic_non_string`
+  and `v09.non-string-panic-payload` asserts the condition, its message
+  and its function name. The loader's docstring for
+  `rust-panic-message` said such a payload "reads as its type"; it
+  says what the runtime does. BOUNDARY §12's legend states that a
+  runtime-check or test row may name a limit in its cell. No crate's
+  source changes. The main suite is 747 checks on SBCL and CCL (743)
+  and 727 on ECL (723).
 
 ## 0.8.1 — 2026-11-24
 

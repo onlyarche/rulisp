@@ -473,7 +473,7 @@ the symbol, written only by si::set-documentation."
            (rust-error-message . "The Rust error's Display text.")
            (rust-error-type . "The Rust error type's name, as the manifest declares it (\"Error\" for the generic one).")
            (rust-error-function-name . "The Lisp function whose call returned the Err.")
-           (rust-panic-message . "The panic payload as text (a non-string payload reads as its type).")
+           (rust-panic-message . "The panic payload as text (one that is not a string reads \"panic (non-string payload)\").")
            (rust-panic-function-name . "The Lisp function whose call panicked.")
            (invalid-argument-message . "Which argument was refused, and why.")
            (invalid-argument-function-name . "The Lisp function whose argument was refused.")

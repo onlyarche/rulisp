@@ -85,8 +85,16 @@ impl Ticker {
     }
 }
 
+/// Panics with a payload that is neither `&str` nor `String`: v09 reads
+/// the message the runtime gives such a panic (wordbag's `always_panic`
+/// covers the string payload).
+#[rulisp::export]
+pub fn panic_non_string() {
+    std::panic::panic_any(7u8);
+}
+
 rulisp::module! {
     name: "inboxfix",
     handles: [Ticker],
-    fns: [Ticker::new, Ticker::next, Ticker::dropped, Ticker::pending, producers_live],
+    fns: [Ticker::new, Ticker::next, Ticker::dropped, Ticker::pending, producers_live, panic_non_string],
 }

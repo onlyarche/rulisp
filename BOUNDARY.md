@@ -305,7 +305,7 @@ by what": every normative claim in §1–§11, classified. Rebuild it whenever
 a section changes. (v0.4 plan item 1; produced by an exhaustive sweep with
 per-citation verification.)
 
-Legend: **compile-error** = macro check or type-system mechanism · **runtime-check** = code on the load/call path · **test** = a suite/trybuild/shell gate that fails when the claim breaks · **UB-by-design** = documented, deliberately unenforced · **GAP** = documented, enforced by nothing found.
+Legend: **compile-error** = macro check or type-system mechanism · **runtime-check** = code on the load/call path · **test** = a suite/trybuild/shell gate that fails when the claim breaks · **UB-by-design** = documented, deliberately unenforced · **GAP** = documented, enforced by nothing found. A **runtime-check** or **test** row may state a limit in its cell (a half no test reaches, a scope of reference crates only): the limit is part of the claim as classified, and the row is not a GAP.
 
 | Claim | Enforcement | Where |
 |---|---|---|
@@ -339,7 +339,7 @@ Legend: **compile-error** = macro check or type-system mechanism · **runtime-ch
 | Borrowed until next call into same library on same thread; CL copies both strings immediately | runtime-check | `lisp/src/ffi.lisp:315-326` (`read-crate-last-error` copies; called from `codegen.lisp:577-590`) |
 | `type` is the Rust error type name; `msg` is the Display output | test | `m2.fallible` (`tests/suite/m1.lisp:94-96`: `"ParseError"` + exact Display text) |
 | Panics: type `"panic"`, msg is the payload when `&str`/`String` | test | `m1.panic` (`tests/suite/m1.lisp:57-62`); `crates/rulisp-runtime/src/lib.rs:111-126` |
-| Non-string panic payload → msg `"panic (non-string payload)"` | runtime-check | `crates/rulisp-runtime/src/lib.rs:115-122` (branch untested) |
+| Non-string panic payload → msg `"panic (non-string payload)"` | runtime-check | `crates/rulisp-runtime/src/lib.rs:115-122`; test `v09.non-string-panic-payload` (`tests/suite/v09.lisp`; the export is `panic_non_string` in `tests/inbox-fixture/src/lib.rs`, which calls `std::panic::panic_any(7u8)`) |
 | UTF-8 rejection records type `"InvalidUtf8"` | runtime-check | `crates/rulisp-runtime/src/lib.rs:165` |
 | **§4 — Strings and buffers** | | |
 | Wire format both directions: `(ptr,len)` UTF-8 | test | `m3.strings` (`tests/suite/m1.lisp:102-108`) |

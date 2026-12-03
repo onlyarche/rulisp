@@ -117,3 +117,16 @@ and a new ticker works."
     (unwind-protect
          (is (equal '(0 1 2) (%drain-ticker again)))
       (rulisp:free again))))
+
+(test v09.non-string-panic-payload
+  "A panic whose payload is neither &str nor String (panic_any(7u8)) is a
+rulisp:rust-panic like any other, and its message is the runtime's fixed
+text: there is no string to carry. The crate keeps working afterwards."
+  (ensure-inbox)
+  (let ((c (handler-case (progn (ib-call "PANIC-NON-STRING") nil)
+             (rulisp:rust-panic (e) e))))
+    (is (typep c 'rulisp:rust-panic) "the export returned instead of signalling rust-panic")
+    (when c
+      (is (equal "panic (non-string payload)" (rulisp:rust-panic-message c)))
+      (is (equal "inboxfix:panic-non-string" (rulisp:rust-panic-function-name c)))))
+  (is (integerp (ib-call "PRODUCERS-LIVE"))))
