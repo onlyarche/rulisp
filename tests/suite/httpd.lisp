@@ -1233,6 +1233,19 @@ may still answer."
 ;;; Image dump (BOUNDARY §10)
 ;;; ---------------------------------------------------------------------------
 
+(defun httpd-thread-count ()
+  "OS threads of this process that an httpd runtime started: the crate names
+a server's \"rulisp-httpd\" and a probe's \"rulisp-httpd-probe\", which the
+kernel cuts to 15 characters. NIL where /proc/self/task is unavailable."
+  (when (probe-file "/proc/self/task/")
+    (loop for d in (uiop:subdirectories "/proc/self/task/")
+          count (eql 0 (search "rulisp-httpd"
+                               ;; a thread may exit between the listing and the read
+                               (or (ignore-errors
+                                     (with-open-file (s (merge-pathnames "comm" d))
+                                       (read-line s nil)))
+                                   ""))))))
+
 (test httpd.dump-hook-quiesces
   "With a request parked and a probe live, the crate's declared :on-dump
 hook must stop every server (the parked client gets 503, the port closes)
@@ -1240,7 +1253,9 @@ and every probe, and leave no tokio thread behind — nothing foreign may
 survive into a dumped image half-alive. The shared server and probe are
 recreated by the next test's ENSURE-HTTPD."
   (ensure-httpd)
-  (let ((baseline (os-thread-count))
+  ;; counted with the server's and the probe's runtimes running: the count
+  ;; below means nothing unless this one sees the threads
+  (let ((alive (httpd-thread-count))
         (id (send *httpd-server* (raw-request "GET" "/parked") "hold")))
     (loop repeat 20 until (= 1 (hc "SERVER-PENDING" *httpd-server*)) do (sleep 0.05))
     ;; what uiop:dump-image will run, invoked directly
@@ -1251,14 +1266,15 @@ recreated by the next test's ENSURE-HTTPD."
     (let ((resp (hc "PROBE-POLL" *probe* id 100)))
       (is (eql 503 (and resp (response-status resp))) "the parked client got ~S" (and resp (response-status resp))))
     (is (string= "usage" (kind-of-signal (hc "PROBE-SEND" *probe* (addr *httpd-server*) (raw-request "GET" "/x") "once"))))
-    (let ((now (os-thread-count)))
-      (if (and baseline now)
-          (progn
-            (loop repeat 100 while (>= (or (os-thread-count) 0) baseline) do (sleep 0.05))
-            (is (< (or (os-thread-count) 0) baseline)
-                "~D OS threads after the hook, ~D before it (a server's workers and the probe's should be gone)"
-                (os-thread-count) baseline))
-          (fiveam:skip "no /proc on this host; thread-count assertion skipped")))))
+    (if alive
+        (progn
+          (is (plusp alive)
+              "no thread named rulisp-httpd with a server and a probe alive: the count is blind")
+          (loop repeat 100 while (plusp (httpd-thread-count)) do (sleep 0.05))
+          (is (zerop (httpd-thread-count))
+              "~D of the ~D tokio threads survived the dump hook"
+              (httpd-thread-count) alive))
+        (fiveam:skip "no /proc on this host; thread-count assertion skipped"))))
 
 (test httpd.stop-then-dump-restores
   "The flagship end to end, in a child Lisp, in the documented order: the

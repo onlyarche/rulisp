@@ -9,6 +9,7 @@
 # or a download that hiccups once must not cost a required job
 # (docs/stability.md §5). POSIX sh: Linux, macOS and git-bash runners.
 case $1 in ''|*[!0-9]*|0) set -- ;; esac
+case $2 in ''|*[!0-9]*) set -- ;; esac
 [ $# -ge 3 ] || { echo "usage: retry.sh N SLEEP CMD [ARG...]" >&2; exit 2; }
 n=$1 pause=$2
 shift 2

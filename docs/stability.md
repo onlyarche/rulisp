@@ -132,7 +132,7 @@ today; the tiers decide what a *new* feature must reach.
 - **ECL is tier 3.** It keeps the core: loading, calls, handles,
   conditions, reload, and `program-op` delivery. New features are not
   promised there. Foreign-thread stored callbacks are already
-  unsupported on ECL (BOUNDARY.md §6).
+  unsupported on ECL (BOUNDARY.md §7).
 
 A feature that is tier 1 only is named in CHANGELOG.md and on its page,
 and its tests skip the other hosts with a reason.

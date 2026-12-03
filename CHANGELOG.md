@@ -34,6 +34,12 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   hosts skip the count as before). SECURITY.md no longer says that no
   test reaches the cap or holds the threads' exit. The fetch suite is
   134 checks (132).
+- **`httpd.dump-hook-quiesces` can fail on the threads too.** It had the
+  comparison the fetch test lost, and passed with both runtimes left
+  running after the hook. It counts the threads named `rulisp-httpd…`
+  in /proc/self/task, asserts at least one before the hook and none
+  after it (Linux; other hosts skip the count as before). The httpd
+  suite is 232 checks (231).
 
 ### Added
 
@@ -81,7 +87,7 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   whether it is fixed on Windows or declared unsupported there is not
   decided.
 - **A test the host did not run is reported as a skip, not a pass.**
-  Eighteen places in tests/suite answered `(pass "skipped: …")` where
+  Eighteen places in tests/suite answered `(pass "…")` with a reason where
   the host cannot run the test — no image dump on ECL, no /proc, a
   Windows file rule, no lone-surrogate character on CCL — so every
   summary read `Skip: 0`. They call `fiveam:skip` now, and the summary
@@ -106,6 +112,9 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   `toolchain: stable`, since its ref was also its toolchain selector.
   `actions/checkout` moves from v4 to v5 (v5.1.0), the first major on
   Node 24: every job warned that v4 targets the deprecated Node 20.
+  (v5.1.0 also brings `allow-unsafe-pr-checkout`, default false, for
+  `pull_request_target` and `workflow_run` workflows; neither file
+  has those triggers.)
   The two artifact actions stay on v4, pinned. ci.yml declares
   `permissions: contents: read`, which was the repository's default
   and is now in the tree. Moving a pin is a hand edit: no dependabot

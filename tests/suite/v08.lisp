@@ -149,7 +149,9 @@
       (is (eql 0 (search (format nil "~A build --manifest-path ~A --target-dir " cargo toml)
                          command))
           "the command line is ~S" command)))
-  (let* ((dir (merge-pathnames "rulisp-condition-readers/" (uiop:temporary-directory)))
+  (let* ((dir (merge-pathnames (format nil "rulisp-condition-readers-~A/"
+                                              rulisp::*process-tag*)
+                                      (uiop:temporary-directory)))
          (toml (merge-pathnames "Cargo.toml" dir)))
     (ensure-directories-exist dir)
     (unwind-protect
