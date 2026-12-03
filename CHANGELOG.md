@@ -110,6 +110,15 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   `permissions: contents: read`, which was the repository's default
   and is now in the tree. Moving a pin is a hand edit: no dependabot
   configuration is added.
+- **CI's required jobs retry their network fetches.** The Quicklisp and
+  choco installs already retried; the apt and brew installs, the
+  Clozure CL tarball and the two `gh release download` steps were
+  single shots, and one hiccup cost a required job until a manual
+  re-run. tools/retry.sh (`retry.sh N SLEEP CMD…`) runs a command up to
+  N times and exits with the last attempt's status; ci.yml gives each
+  of those eight fetches three attempts fifteen seconds apart. The
+  tarball is fetched with `curl -fsSL`, so an HTTP error fails the step
+  instead of saving an error page for `tar` to trip on.
 
 ## 0.8.1 — 2026-11-24
 
