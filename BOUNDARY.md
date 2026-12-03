@@ -325,18 +325,18 @@ Legend: **compile-error** = macro check or type-system mechanism · **runtime-ch
 | **§2 — Status codes** | | |
 | Every function shim returns `int32_t` | compile-error | `crates/rulisp-macros/src/lib.rs:780-790` (generated shim signature `-> i32`) |
 | Out-params are written only on OK | test | `v04.out-params-untouched-on-err` (`tests/suite/v04.lisp:117-147`) |
-| OK (0): out-params valid; CL converts and returns | test | `m3.strings` (`tests/suite/m1.lisp:102`); dispatch `lisp/src/codegen.lisp:545-549` |
+| OK (0): out-params valid; CL converts and returns | test | `m3.strings` (`tests/suite/m1.lisp:102`); dispatch `lisp/src/codegen.lisp:546-550` |
 | ERR (1): Rust `Err` → typed condition ⊂ `rulisp:rust-error` | test | `m3.typed-conditions` (`tests/suite/m3.lisp:11`); `m2.fallible` (`tests/suite/m1.lisp:87`) |
 | PANIC (2): panic caught in shim → `rulisp:rust-panic`, image survives | test | `m1.panic` (`tests/suite/m1.lisp:57-63`) |
 | INVALID (3): boundary rejects a bad argument (e.g. bad UTF-8) as status 3 | test | `v06.invalid-utf8-is-invalid-argument` (`tests/suite/v06.lisp`: a lone surrogate, encoded as ED A0 80, comes back as `invalid-argument` "InvalidUtf8"); mechanism `crates/rulisp-runtime/src/lib.rs` (`str_arg`) |
-| Status 3 → CL signals `rulisp:invalid-argument` | runtime-check | `lisp/src/codegen.lisp:589-593` |
+| Status 3 → CL signals `rulisp:invalid-argument` | runtime-check | `lisp/src/codegen.lisp:590-594` |
 | CB_ERR (4): CL re-signals the original stashed condition object | test | `m5.callback-condition-identity` (`tests/suite/m1.lisp:202-215`) |
 | Exception: `*_free` returns void; a panic inside free is caught, logged to stderr, swallowed | test | `v04.free-shim-swallows-drop-panic` (`tests/suite/v04.lisp:53-67`); shim `crates/rulisp-macros/src/lib.rs:948-960` |
 | **§3 — last_error** | | |
 | `last_error` is thread-local | test | `v04.last-error-is-thread-local` (`tests/suite/v04.lisp:96-110`) |
 | `last_error` is per library (each cdylib its own TLS slot; errors never cross libraries) | test | `v04.last-error-is-per-library` (`tests/suite/v04.lisp`) |
-| CL reads `last_error` through the owning generation's resolved pointer | runtime-check | `lisp/src/codegen.lisp:574-593` (`gen-ctx-last-error-ptr`); resolved `lisp/src/crate.lisp:352` |
-| Borrowed until next call into same library on same thread; CL copies both strings immediately | runtime-check | `lisp/src/ffi.lisp:315-326` (`read-crate-last-error` copies; called from `codegen.lisp:577-590`) |
+| CL reads `last_error` through the owning generation's resolved pointer | runtime-check | `lisp/src/codegen.lisp:575-594` (`gen-ctx-last-error-ptr`); resolved `lisp/src/crate.lisp:352` |
+| Borrowed until next call into same library on same thread; CL copies both strings immediately | runtime-check | `lisp/src/ffi.lisp:315-326` (`read-crate-last-error` copies; called from `codegen.lisp:578-591`) |
 | `type` is the Rust error type name; `msg` is the Display output | test | `m2.fallible` (`tests/suite/m1.lisp:94-96`: `"ParseError"` + exact Display text) |
 | Panics: type `"panic"`, msg is the payload when `&str`/`String` | test | `m1.panic` (`tests/suite/m1.lisp:57-62`); `crates/rulisp-runtime/src/lib.rs:114-129` |
 | Non-string panic payload → msg `"panic (non-string payload)"` | runtime-check | `crates/rulisp-runtime/src/lib.rs:118-125`; test `v09.non-string-panic-payload` (`tests/suite/v09.lisp`; the export is `panic_non_string` in `tests/inbox-fixture/src/lib.rs`, which calls `std::panic::panic_any(7u8)`) |
@@ -363,19 +363,19 @@ Legend: **compile-error** = macro check or type-system mechanism · **runtime-ch
 | Free shim: NULL is a no-op | runtime-check | `crates/rulisp-runtime/src/lib.rs:290-297` (`handle_free` null check) |
 | A non-NULL double free is undefined behavior at the C level | UB-by-design | `BOUNDARY.md:93-95`; safety contract `crates/rulisp-runtime/src/lib.rs:286-289` |
 | Exactly-once free via CL cell state machine; free racing in-flight call accepted, deferred, run by last call | runtime-check | `lisp/src/handle.lisp:54-97` (`cell-end-call`, `%cell-free`); tests `m4.handle-lifecycle`, `m4.free-vs-in-flight` (`tests/suite/m1.lisp:124-134,162-174`) |
-| Handle stamped with birth generation; accepted only by wrappers of that same birth generation | runtime-check | `lisp/src/handle.lisp:30-52` (`cell-begin-call` gate); `lisp/src/codegen.lisp:497-503,342-352`; test `m6.captured-wrapper-gate`. The generation counter is not writable through the exported API: `crate-generation` is a reader (v0.6 — an exported setf once let a stale handle into a new library); test `v06.crate-generation-is-read-only` |
+| Handle stamped with birth generation; accepted only by wrappers of that same birth generation | runtime-check | `lisp/src/handle.lisp:30-52` (`cell-begin-call` gate); `lisp/src/codegen.lisp:498-504,342-352`; test `m6.captured-wrapper-gate`. The generation counter is not writable through the exported API: `crate-generation` is a reader (v0.6 — an exported setf once let a stale handle into a new library); test `v06.crate-generation-is-read-only` |
 | Handle always freed by its birth generation's free shim | runtime-check | `lisp/src/codegen.lisp:342-352` (gen-ctx free-table); `lisp/src/handle.lisp:65,91` (`cell-free-fn`); test `m6.reload` (`tests/suite/m1.lisp:254`) |
 | **§6 — Callbacks (wire + borrowed)** | | |
 | Fn-ptr param + reserved uint64 userdata (0 in v1); trampoline returns 0 OK / 1 condition-stashed | runtime-check | `lisp/src/codegen.lisp:132-165` (returns), `:517` (`:uint64 0`); `crates/rulisp-macros/src/lib.rs:595-612` |
 | §6.1 Callback invoked only on calling thread before export returns; `!Send`/`!Sync` + lifetime-pinned; storing = compile error | compile-error | `crates/rulisp/src/lib.rs:194-198` (`PhantomData *mut ()`), `254-269` (ShimFrame pin); `crates/rulisp/tests/ui/stored_callback.rs`, `crates/rulisp/tests/ui/static_lifetime.rs` |
 | §6.2 Lisp condition never unwinds through Rust: trampoline catches serious-condition, stashes it, returns 1 | runtime-check | `lisp/src/codegen.lisp:145-159`; test `m5.callback-condition-identity` |
 | §6.2 Rust sees `Err(CallbackError)` and unwinds normally: destructors run | test | `m5.callback-condition-identity` (`tests/suite/m1.lisp:202-215`, guard-drops assertion `:214`); Err mapping `crates/rulisp/src/lib.rs:274-288` |
-| §6.2 Propagated with `?`: shim reports status 4; CL wrapper re-signals the original condition object | runtime-check | `crates/rulisp-macros/src/lib.rs:744-777` (CB tunnel); `lisp/src/codegen.lisp:594-598`; identity tested by `m5.callback-condition-identity`, `m4h.nested-callbacks` |
-| §6.3 Rust swallows CallbackError and returns Ok: stash discarded (dynamic binding scope ends) | test | `v04.swallowed-callback-error-is-discarded` (`tests/suite/v04.lisp:14-26`); binding `lisp/src/codegen.lisp:511-514` |
+| §6.2 Propagated with `?`: shim reports status 4; CL wrapper re-signals the original condition object | runtime-check | `crates/rulisp-macros/src/lib.rs:744-777` (CB tunnel); `lisp/src/codegen.lisp:595-599`; identity tested by `m5.callback-condition-identity`, `m4h.nested-callbacks` |
+| §6.3 Rust swallows CallbackError and returns Ok: stash discarded (dynamic binding scope ends) | test | `v04.swallowed-callback-error-is-discarded` (`tests/suite/v04.lisp:14-26`); binding `lisp/src/codegen.lisp:512-515` |
 | §6.3 Swallow-then-fail with a stashed condition is conservatively status 4; original condition re-signaled | runtime-check | `crates/rulisp-macros/src/lib.rs:765-777` (tunnel_check on Err branch); test `v04.swallow-then-fail-resignals-the-original` (`tests/suite/v04.lisp:35-46`) |
 | §6.4 Non-local Lisp exit unwinds through Rust frames skipping destructors; trampoline logs best-effort warning | UB-by-design | `BOUNDARY.md:124-128`; warning at `lisp/src/codegen.lisp:160-165` |
 | **§6 — Stored callbacks** | | |
-| Same wire, different trampoline; leading uint64 carries registry id minted by `rulisp:callback`; token keeps closure registered | runtime-check | `lisp/src/stored-callback.lisp:42-58`; `lisp/src/codegen.lisp:518-532` (token-id in `:uint64` slot) |
+| Same wire, different trampoline; leading uint64 carries registry id minted by `rulisp:callback`; token keeps closure registered | runtime-check | `lisp/src/stored-callback.lisp:42-58`; `lisp/src/codegen.lisp:519-533` (token-id in `:uint64` slot) |
 | Storable, Clone/Copy, Send+Sync; Rust may invoke from any thread (Lisp adopts foreign threads; SBCL/CCL) | test | `v02.stored-callback-cross-thread` (`tests/suite/v02.lisp:118-137`); derives `crates/rulisp/src/lib.rs:211-216` |
 | Unregistered/GC'd token: invocation returns error status after Lisp-side warning; dead id never dangles | runtime-check | `lisp/src/codegen.lisp:205-211` (lookup nil → warn, status 2); test `v02.stored-callback-dead-id` (`tests/suite/v02.lisp:139-152`) |
 | Signaled condition is warned, reported `Err(CallbackError)` status 1 (dead id 2); no stash, no re-signal, no status 4 | runtime-check | `lisp/src/codegen.lisp:220-223`; no tunnel in `crates/rulisp/src/lib.rs:234-251`; test `v02.stored-callback-condition` (`v02.lisp:154-170`) |
@@ -407,7 +407,7 @@ Legend: **compile-error** = macro check or type-system mechanism · **runtime-ch
 | **§10 — Image dump / restore** | | |
 | On restore the loader bumps the global session counter FIRST, before any reload | runtime-check | `lisp/src/crate.lisp:604-611` (`incf *session*` precedes the reload loop; hook registered `:647`) |
 | Every pre-dump handle cell is invalid: signals `stale-handle-error`, never dereferences | runtime-check | `lisp/src/handle.lisp:37-52` (session gate in `cell-begin-call`); pinned by `m7.dump-restore` (`tests/suite/m1.lisp:328-332`) |
-| Every captured wrapper closure of a dead session refuses (`crate-not-loaded-error`) | runtime-check | `lisp/src/codegen.lisp:566-571`; pinned by `m7.dump-restore` (`tests/suite/m1.lisp:335-339`) |
+| Every captured wrapper closure of a dead session refuses (`crate-not-loaded-error`) | runtime-check | `lisp/src/codegen.lisp:567-572`; pinned by `m7.dump-restore` (`tests/suite/m1.lisp:335-339`) |
 | Then each crate reloads from its recorded artifact path and all bindings regenerate | test | `m7.dump-restore` (`tests/suite/m1.lisp:326-327`: post-restore GREET works); mechanism `lisp/src/crate.lisp:612-623` |
 | A crate whose reload failed on restore keeps no pointer into the dead mapping; its dump hook is not run | test | `v06.restore-failure-leaves-no-live-foreign-pointer` (`tests/suite/v06.lisp`: restore without the artifact, then run the dump hooks; the log must carry no memory fault); mechanism `%stub-crate` (`lisp/src/crate.lisp`) |
 | Freeing a dead-session handle performs no foreign call | runtime-check | `lisp/src/handle.lisp:69-75` (`%maybe-foreign-free` session gate); m7 exercises explicit free + GC-finalizer path (`m1.lisp:333,340-345`) |

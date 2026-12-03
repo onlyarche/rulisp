@@ -982,8 +982,17 @@ impl ProbeInner {
     }
     /// Abort every connection task and take the runtime down; what each
     /// connection had received stays readable through `poll`, so a test can
-    /// see the 503 the dump hook wrote before it reached the probe.
+    /// see the 503 the dump hook wrote before it reached the probe. A
+    /// server stopped just before has written its last answers and closed
+    /// its sockets, but this runtime may not have read them yet: connections
+    /// still open get up to 250 ms to reach their end first.
     fn quiesce(&self, grace: Duration) {
+        let settle = Instant::now() + grace.min(Duration::from_millis(250));
+        while Instant::now() < settle
+            && self.conns.lock().unwrap().values().any(|(slot, _)| !slot.0.lock().unwrap().closed)
+        {
+            std::thread::sleep(Duration::from_millis(5));
+        }
         for (slot, task) in self.conns.lock().unwrap().values() {
             task.abort();
             slot.0.lock().unwrap().closed = true;

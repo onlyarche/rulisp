@@ -210,7 +210,7 @@ to babel."
         (or (%octets-to-ascii-string octets)
             (babel:octets-to-string octets :encoding :utf-8)))))
 
-(defun call-with-bytes-arg (data fn)
+(defun call-with-bytes-arg (data fn &optional function-name)
   "Lend DATA — an octet vector, or any sequence coercible to one — to FN as
 (FN ptr len) for the dynamic extent of the call. A simple octet vector is
 pinned and borrowed in place (no copy); anything else is coerced first."
@@ -219,7 +219,7 @@ pinned and borrowed in place (no copy); anything else is coerced first."
                     (handler-case
                         (coerce data '(simple-array (unsigned-byte 8) (*)))
                       (error ()
-                        (error 'invalid-argument
+                        (error 'invalid-argument :function-name function-name
                                :message (format nil "not an octet sequence: ~S"
                                                 data)))))))
     (let ((len (length octets)))
@@ -278,13 +278,13 @@ All-ASCII strings skip babel (v0.5); the copy contract is unchanged."
       (funcall fn 0 (cffi:null-pointer) 0)
       (call-with-utf8-arg s (lambda (p l) (funcall fn 1 p l)))))
 
-(defun call-with-optional-bytes-arg (s fn)
+(defun call-with-optional-bytes-arg (s fn &optional function-name)
   "(:option :bytes) parameter: NIL → (FN 0 null 0), else (FN 1 ptr len)."
   (if (null s)
       (funcall fn 0 (cffi:null-pointer) 0)
-      (call-with-bytes-arg s (lambda (p l) (funcall fn 1 p l)))))
+      (call-with-bytes-arg s (lambda (p l) (funcall fn 1 p l)) function-name)))
 
-(defun call-with-vec-arg (data cffi-type lisp-type coercer fn)
+(defun call-with-vec-arg (data cffi-type lisp-type coercer fn &optional function-name)
   "(:vec ...) parameter: lend DATA (a sequence of numbers) to FN as
 (FN ptr len-in-elements). A matching simple specialized vector is pinned
 and borrowed in place; anything else is copied into a foreign array."
@@ -304,7 +304,7 @@ and borrowed in place; anything else is copied into a foreign array."
                           (incf i))
                     data))
            (error (e)
-             (error 'invalid-argument
+             (error 'invalid-argument :function-name function-name
                     :message (format nil "bad vector element: ~A" e))))
          (funcall fn buf len))))))
 

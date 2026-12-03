@@ -9,6 +9,25 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
 
 ### Fixed
 
+- **`invalid-argument-function-name` names the function for every
+  refusal.** An octet sequence or a `(:vec …)` element refused while it
+  was marshalled (`(wordbag:sum "abc")`, `(wordbag:deltas '(:a :b))`)
+  signalled `rulisp:invalid-argument` with the reader NIL, where the
+  class and docs/usage.md say it is the Lisp function called. The two
+  signals in lisp/src/ffi.lisp carry the name now, and
+  `v08.condition-readers` reads it on both paths.
+- **The httpd suite's dump test no longer loses a race with its own
+  probe.** The dump hook stops the servers, then the probes; a probe
+  aborted its connections at once, so the 503 a server had just written
+  to a parked client was sometimes unread and `httpd.dump-hook-quiesces`
+  failed with "gone: connection closed" (1 run in 7 here, 1 in 6 under
+  CPU load). A probe's connections now get up to 250 ms to reach their
+  end before the abort. The probe is the suite's client; no server
+  behaviour changes.
+- **`make dist-dryrun` finds an sbcl outside /usr/bin.** Its stripped
+  PATH (`/bin:/usr/bin`, to keep cargo out of reach) also hid an SBCL
+  installed under /usr/local; the target resolves `$(SBCL)` before it
+  strips the PATH.
 - **The test system names everything its suites use.**
   tests/suite/httpd.lisp called `alexandria:flatten`, which
   `rulisp/test` (`#:rulisp #:fiveam`) does not declare and which loaded

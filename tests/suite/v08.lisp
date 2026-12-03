@@ -105,12 +105,18 @@
   (let ((c (%condition-of (lambda () (wb-call "ALWAYS-PANIC")))))
     (is (typep c 'rulisp:rust-panic))
     (is (equal "wordbag:always-panic" (rulisp:rust-panic-function-name c))))
-  ;; (a handle parameter given something else; an octet sequence or a :vec
-  ;; refused in lisp/src/ffi.lisp carries no function name: the reader is
-  ;; NIL there, which this test does not pin)
+  ;; (a handle parameter given something else, then an octet sequence and
+  ;; a :vec element refused while marshalling — lisp/src/ffi.lisp, which
+  ;; named no function before 0.8.2)
   (let ((c (%condition-of (lambda () (wb-call "WORD-BAG-LEN" 5)))))
     (is (typep c 'rulisp:invalid-argument))
     (is (equal "wordbag:word-bag-len" (rulisp:invalid-argument-function-name c))))
+  (let ((c (%condition-of (lambda () (wb-call "SUM" "abc")))))
+    (is (typep c 'rulisp:invalid-argument))
+    (is (equal "wordbag:sum" (rulisp:invalid-argument-function-name c))))
+  (let ((c (%condition-of (lambda () (wb-call "DELTAS" '(:a :b))))))
+    (is (typep c 'rulisp:invalid-argument))
+    (is (equal "wordbag:deltas" (rulisp:invalid-argument-function-name c))))
   ;; a freed handle, then a stale one: the function, and the generations
   ;; of the handle and of the wrapper that refused it
   (let ((bag (make-bag "w")))

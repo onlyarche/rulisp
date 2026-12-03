@@ -450,7 +450,7 @@ FSPEC against one immutable generation context."
                 (let ((ptr (gensym "PTR")) (len (gensym "LEN")))
                   (push (let ((s sym) (bp ptr) (bl len))
                           (lambda (inner)
-                            `(call-with-bytes-arg ,s (lambda (,bp ,bl) ,inner))))
+                            `(call-with-bytes-arg ,s (lambda (,bp ,bl) ,inner) ,qualified)))
                         wrappers)
                   (setf call-args (append call-args `(:pointer ,ptr uintptr ,len)))))
                ((option-type-p ty)
@@ -463,7 +463,8 @@ FSPEC against one immutable generation context."
                                        'call-with-optional-bytes-arg)))
                        (push (let ((s sym) (h helper) (bp pres) (bq ptr) (bl len))
                                (lambda (inner)
-                                 `(,h ,s (lambda (,bp ,bq ,bl) ,inner))))
+                                 `(,h ,s (lambda (,bp ,bq ,bl) ,inner)
+                                      ,@(when (eq h 'call-with-optional-bytes-arg) (list qualified)))))
                              wrappers)
                        (setf call-args
                              (append call-args
@@ -481,7 +482,7 @@ FSPEC against one immutable generation context."
                     (push (let ((s sym) (bp ptr) (bl len))
                             (lambda (inner)
                               `(call-with-vec-arg ,s ,cty ',lisp-ty ,coercer
-                                                  (lambda (,bp ,bl) ,inner))))
+                                                  (lambda (,bp ,bl) ,inner) ,qualified)))
                           wrappers)
                     (setf call-args (append call-args `(:pointer ,ptr uintptr ,len))))))
                ((handle-type-p ty)

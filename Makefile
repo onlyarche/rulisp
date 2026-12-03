@@ -119,7 +119,7 @@ dist-dryrun:
 	rm -rf $(DIST) && mkdir -p $(DIST)
 	git archive HEAD | tar -x -C $(DIST)
 	env -i HOME="$$HOME" PATH=/bin:/usr/bin RULISP_CARGO=/nonexistent/cargo RULISP_DIST_ROOT=$(DIST) \
-	  sbcl --non-interactive --load $(CURDIR)/tests/dist-dryrun.lisp 2>&1 | tee $(DIST).log
+	  "$$(command -v $(SBCL))" --non-interactive --load $(CURDIR)/tests/dist-dryrun.lisp 2>&1 | tee $(DIST).log
 	test "$$(grep -c '^DRYRUN-OK' $(DIST).log)" -eq 2
 
 # docs/stability.md §8: the 1.0 exit criteria as commands (constants,
