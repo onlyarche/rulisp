@@ -89,7 +89,8 @@ worked; each has a check, so a slip is caught before the next step.
    host that flaked is re-run for the same tag from the Actions tab
    (`blobs` → Run workflow → the tag); existing assets are replaced. A
    release job that failed on a GitHub API error (`gh: Server Error` in
-   the gate step, seen in the 0.8.0 rehearsal) is re-run in place, the
+   the gate step, seen in the 0.8.0 rehearsal; the gate now tries each
+   call three times before it refuses) is re-run in place, the
    build jobs' results standing:
    `gh api -X POST repos/onlyarche/rulisp/actions/runs/<run id>/rerun-failed-jobs`.
 8. **Ultralisp.** The dist polls GitHub on its own schedule and has

@@ -14,6 +14,12 @@
 # read Actions. REPO defaults to $GITHUB_REPOSITORY, then the checkout's
 # origin. Self-test hook: JOBS_TSV=<file> skips the lookup and judges the
 # given "name<TAB>status<TAB>conclusion" lines instead.
+#
+# The lookup wants the full SHA (the API's head_sha filter answers a short
+# one with no runs), so SHA is resolved in the checkout first — a short
+# SHA, a tag or HEAD will do — and outside one only 40 hex digits pass.
+# Each `gh api` call gets three attempts, five seconds apart: a GitHub 5xx
+# has refused a release before (docs/releasing.md step 7).
 set -e
 SHA=$1
 [ -n "$SHA" ] || { echo "usage: required-ci-green.sh SHA"; exit 2; }
@@ -22,12 +28,26 @@ MIN_REQUIRED=${MIN_REQUIRED:-8}   # six "(required)" hosts + MSRV + cargo tests 
 
 TSV=${JOBS_TSV:-}
 if [ -z "$TSV" ]; then
-    RUN=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=20" \
-              --jq '.workflow_runs | sort_by(.created_at) | last | .id // empty')
+    if FULL=$(git rev-parse --verify --quiet "$SHA^{commit}" 2>/dev/null); then
+        SHA=$FULL
+    else
+        case $SHA in *[!0-9a-f]*) SHA= ;; esac
+        [ "${#SHA}" -eq 40 ] || { echo "release refused: '$1' is not a commit in this checkout and not a full 40-hex SHA"; exit 2; }
+    fi
+    api() {   # api PATH JQ — stdout only from the attempt that succeeds
+        for try in 1 2 3; do
+            if out=$(gh api "$1" --jq "$2"); then printf '%s\n' "$out"; return 0; fi
+            [ "$try" -eq 3 ] || { echo "gh api failed (attempt $try of 3), retrying in 5 s" >&2; sleep 5; }
+        done
+        echo "release refused: gh api $1 failed three times" >&2
+        return 1
+    }
+    RUN=$(api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=20" \
+              '.workflow_runs | sort_by(.created_at) | last | .id // empty')
     [ -n "$RUN" ] || { echo "release refused: no CI run for $SHA — push the commit, let CI finish, then tag"; exit 1; }
     TSV=$(mktemp)
-    gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" \
-        --jq '.jobs[] | "\(.name)\t\(.status)\t\(.conclusion // "none")"' > "$TSV"
+    api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" \
+        '.jobs[] | "\(.name)\t\(.status)\t\(.conclusion // "none")"' > "$TSV"
     echo "CI run $RUN for $SHA:"
 fi
 cat "$TSV"

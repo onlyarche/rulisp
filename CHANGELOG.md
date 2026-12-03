@@ -15,6 +15,15 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   only because cffi brings alexandria in; the suite has its own
   `flatten` now. The header of crates/rulisp/tests/compile_fail.rs no
   longer counts "five" forbidden shapes over ten cases.
+- **The release gate takes a short SHA and survives one bad API
+  answer.** `tools/required-ci-green.sh 2b7e163` answered `release
+  refused: no CI run for 2b7e163` for a commit whose run was green (the
+  API's `head_sha` filter matches the full SHA only), and one failed
+  `gh api` call refused a release. The lookup now resolves its argument
+  in the checkout (a short SHA, a tag or `HEAD`; outside a checkout only
+  40 hex digits pass, and anything else is refused by name with exit 2)
+  and gives each `gh api` call three attempts five seconds apart. The
+  `JOBS_TSV` self-test path is unchanged.
 
 ## 0.8.1 — 2026-11-24
 
