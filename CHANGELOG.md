@@ -7,6 +7,15 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
 
 ## Unreleased (0.8.2 development)
 
+### Fixed
+
+- **The test system names everything its suites use.**
+  tests/suite/httpd.lisp called `alexandria:flatten`, which
+  `rulisp/test` (`#:rulisp #:fiveam`) does not declare and which loaded
+  only because cffi brings alexandria in; the suite has its own
+  `flatten` now. The header of crates/rulisp/tests/compile_fail.rs no
+  longer counts "five" forbidden shapes over ten cases.
+
 ## 0.8.1 — 2026-11-24
 
 **Surfaces this cycle.** A patch: none moved. *Lisp API*: the golden's

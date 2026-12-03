@@ -1,4 +1,4 @@
-//! M3 gate (c): the five forbidden shapes each fail to COMPILE with an
+//! M3 gate (c): the forbidden shapes each fail to COMPILE with an
 //! actionable message (trybuild snapshots in tests/ui/*.stderr).
 
 #[test]

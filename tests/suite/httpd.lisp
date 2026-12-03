@@ -1033,6 +1033,12 @@ where the veneer's restarts are visible). Returns (thread . warnings-cell)."
       (hc "SERVER-SHUTDOWN" s 2000)
       (rulisp:free s))))
 
+(defun flatten (tree)
+  "The atoms of TREE in order; NIL is the empty list, not an atom."
+  (cond ((null tree) nil)
+        ((atom tree) (list tree))
+        (t (append (flatten (car tree)) (flatten (cdr tree))))))
+
 (defun doc-hello-form (page)
   "The hello as PAGE prints it: the first form that starts with
 (web:with-server, read from the file itself, so the page and this test
@@ -1054,7 +1060,7 @@ shows a hello that does not work."
   (multiple-value-bind (form text) (doc-hello-form "usage.md")
     (is (equal text (nth-value 1 (doc-hello-form "httpd.md")))
         "docs/httpd.md's hello differs from docs/usage.md's")
-    (is (= 1 (count 8080 (alexandria:flatten form))) "the hello names port 8080 once")
+    (is (= 1 (count 8080 (flatten form))) "the hello names port 8080 once")
     (let* ((port (free-port))
            (thread (bt:make-thread (lambda () (eval (subst port 8080 form))) :name "hello"))
            (a (format nil "127.0.0.1:~D" port)))
