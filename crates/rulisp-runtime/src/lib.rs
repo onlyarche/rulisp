@@ -76,6 +76,9 @@ pub unsafe fn read_last_error(
 ) {
     LAST_ERROR.with(|e| {
         let e = e.borrow();
+        // SAFETY: the caller promises that all four out-pointers are valid
+        // for writes. What is stored through them borrows this thread's
+        // LAST_ERROR buffers, hence the "until the next call" rule above.
         unsafe {
             *type_ptr = e.0.as_ptr();
             *type_len = e.0.len();
@@ -159,6 +162,9 @@ pub unsafe fn str_arg<'a>(
     let bytes: &[u8] = if len == 0 {
         &[]
     } else {
+        // SAFETY: `len > 0` here, and the caller promises `len` readable
+        // bytes at `ptr` for as long as the frame lives; `'a` is the frame's
+        // lifetime, and `u8` has no alignment requirement.
         unsafe { std::slice::from_raw_parts(ptr, len) }
     };
     std::str::from_utf8(bytes).map_err(|e| {
@@ -209,6 +215,11 @@ pub unsafe fn slice_arg<'a, T>(_frame: &'a ShimFrame, ptr: *const T, len: usize)
     if len == 0 {
         &[]
     } else {
+        // SAFETY: `len > 0` here, and the caller promises `len` readable,
+        // properly aligned elements at `ptr` for the duration of the borrow,
+        // which `'a` ties to the frame. That the bytes are valid `T`s is the
+        // caller's too: generated shims use integer and float element types
+        // only.
         unsafe { std::slice::from_raw_parts(ptr, len) }
     }
 }
@@ -223,6 +234,9 @@ pub unsafe fn bytes_arg<'a>(_frame: &'a ShimFrame, ptr: *const u8, len: usize) -
     if len == 0 {
         &[]
     } else {
+        // SAFETY: `len > 0` here, and the caller promises `len` readable
+        // bytes at `ptr` for the duration of the borrow, which `'a` ties to
+        // the frame; any byte is a valid `u8`.
         unsafe { std::slice::from_raw_parts(ptr, len) }
     }
 }
@@ -239,6 +253,11 @@ pub unsafe fn dealloc(ptr: *mut u8, size: usize, align: usize) {
         return;
     }
     LIVE_ALLOCATIONS.fetch_sub(1, Ordering::SeqCst);
+    // SAFETY: the caller promises that `(ptr, size, align)` describes one
+    // live allocation of this library, so the layout is the one it was
+    // allocated with (a non-zero size, zero having returned above, and a
+    // valid alignment) and the allocator is the one that made it: each cdylib
+    // carries its own copy of this runtime.
     unsafe {
         std::alloc::dealloc(ptr, std::alloc::Layout::from_size_align_unchecked(size, align));
     }
@@ -257,6 +276,10 @@ pub fn handle_new<T: Send + Sync + 'static>(v: T) -> *mut c_void {
 /// cell state machine guarantees this for calls made through generated
 /// wrappers.
 pub unsafe fn handle_ref<'a, T>(_frame: &'a ShimFrame, ptr: *const c_void) -> &'a T {
+    // SAFETY: the caller promises that `ptr` is an unfreed `handle_new::<T>`
+    // result, that is a `Box<T>` turned raw: non-null, aligned, pointing at a
+    // live `T`. Nothing makes a `&mut T` from a handle, and the free must
+    // wait for this borrow, which the CL cell's in-flight count arranges.
     unsafe { &*(ptr as *const T) }
 }
 
@@ -266,6 +289,9 @@ pub unsafe fn handle_ref<'a, T>(_frame: &'a ShimFrame, ptr: *const c_void) -> &'
 /// `ptr` must come from `handle_new::<T>` and must not be used again.
 pub unsafe fn handle_free<T>(ptr: *mut c_void) {
     if !ptr.is_null() {
+        // SAFETY: non-null (checked above), and the caller promises that it
+        // came from `handle_new::<T>`, a `Box<T>` turned raw, and is not used
+        // again: this is the one `Box::from_raw` for that allocation.
         drop(unsafe { Box::from_raw(ptr as *mut T) });
     }
 }

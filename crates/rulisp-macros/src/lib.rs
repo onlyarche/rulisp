@@ -499,6 +499,13 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
                 let ptr = format_ident!("{}_ptr", ident);
                 let len = format_ident!("{}_len", ident);
                 extern_params.extend(quote! { #ptr: *const u8, #len: usize, });
+                // SAFETY: one reason for the five argument borrows (this one,
+                // `bytes_arg`, `slice_arg` and the two `Option` forms below).
+                // The shim's caller passes the pointer and length of a buffer
+                // it keeps readable, and aligned for the element type, until
+                // the shim returns; `__frame` is a local of the shim body, so
+                // the borrow ends with the call. The helpers do not
+                // dereference the pointer when the length is zero.
                 preludes.extend(quote! {
                     let #ident = match unsafe { ::rulisp::runtime::str_arg(&__frame, #ptr, #len) } {
                         Ok(s) => s,
@@ -572,6 +579,10 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
             }
             PTy::HandleRef(path) => {
                 extern_params.extend(quote! { #ident: *const ::std::ffi::c_void, });
+                // SAFETY: the shim's caller passes the pointer of a live
+                // handle of this type: the Lisp wrapper checks the argument's
+                // class and the cell's state, and holds a free back while the
+                // call is in flight. `__frame` ends the borrow with the call.
                 preludes.extend(quote! {
                     let #ident: &#path = unsafe { ::rulisp::runtime::handle_ref(&__frame, #ident) };
                 });
@@ -589,6 +600,10 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
                     #ident: unsafe extern "C" fn(u64, #cb_ffi) -> i32,
                     #userdata: u64,
                 });
+                // SAFETY: the parameter is declared just above with the
+                // trampoline signature of the declared shape, which is what
+                // `Callback::from_raw` requires of its `fnptr`; `&__frame`
+                // pins the callback's lifetime to this call.
                 preludes.extend(quote! {
                     let #ident = unsafe {
                         ::rulisp::Callback::from_raw(&__frame, #ident as *const (), #userdata)
@@ -606,6 +621,10 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
                     #ident: unsafe extern "C" fn(u64, #cb_ffi) -> i32,
                     #userdata: u64,
                 });
+                // SAFETY: as for `Callback` above, the parameter is declared
+                // with the trampoline signature of the declared shape, which
+                // is what `StoredCallback::from_raw` requires; the userdata
+                // is the registry id that trampoline looks up.
                 preludes.extend(quote! {
                     let #ident = unsafe {
                         ::rulisp::StoredCallback::from_raw(#ident as usize, #userdata)
@@ -628,6 +647,10 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
     };
 
     // success plumbing: out-params + writer
+    // SAFETY: one reason for every `unsafe` in this match. The out-pointers
+    // are the shim's own parameters, declared here with the type that is
+    // written through them; the shim's caller passes each one valid for that
+    // write, and each is written once, on the success path only.
     let (out_params, write_ok) = match &f.result {
         RTy::Unit => (quote! {}, quote! { let _ = __v; }),
         RTy::Scalar { ty, .. } => (
@@ -924,6 +947,10 @@ pub fn handle(_attr: TokenStream, item: TokenStream) -> TokenStream {
 
         #[no_mangle]
         pub unsafe extern "C" fn #free_ident(this: *mut ::std::ffi::c_void) {
+            // SAFETY: the shim's caller passes NULL or a pointer this type's
+            // constructor shim returned (`handle_new` of this type) and does
+            // not use it again; exactly-once is the CL handle cell's job
+            // (BOUNDARY.md §5).
             let r = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| unsafe {
                 ::rulisp::runtime::handle_free::<#ty>(this)
             }));
@@ -1423,6 +1450,7 @@ pub fn module(input: TokenStream) -> TokenStream {
         #[no_mangle]
         pub unsafe extern "C" fn #manifest_ident(len: *mut usize) -> *const u8 {
             let s = __rulisp_manifest_str();
+            // SAFETY: the shim's caller passes `len` valid for one write.
             unsafe { *len = s.len() };
             s.as_ptr()
         }
@@ -1434,11 +1462,17 @@ pub fn module(input: TokenStream) -> TokenStream {
             msg_ptr: *mut *const u8,
             msg_len: *mut usize,
         ) {
+            // SAFETY: the four out-pointers are this shim's own parameters,
+            // passed on unchanged; its caller owes `read_last_error`'s
+            // contract.
             unsafe { ::rulisp::runtime::read_last_error(type_ptr, type_len, msg_ptr, msg_len) }
         }
 
         #[no_mangle]
         pub unsafe extern "C" fn #dealloc_ident(ptr: *mut u8, size: usize, align: usize) {
+            // SAFETY: passed on unchanged; the shim's caller hands back the
+            // `(ptr, size, align)` of one buffer this library gave it, once
+            // (BOUNDARY.md §4).
             unsafe { ::rulisp::runtime::dealloc(ptr, size, align) }
         }
     }

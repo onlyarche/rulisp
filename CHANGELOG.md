@@ -76,6 +76,13 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   745 and 2 on CCL, 723 and 4 of 727 on ECL. A skip is not a failure:
   the runners exit 0 as before, and CI's ECL step still reads `Pass: `
   and no non-zero `Fail:`.
+- **Every `unsafe` block in the crates says why it is sound.** The 17
+  blocks in `rulisp` and `rulisp-runtime` each carry a `// SAFETY:`
+  comment stating the invariant they rely on, and the 24 inside
+  `rulisp-macros`' templates are covered by nine, one per shape. `rulisp`
+  now denies `unsafe_op_in_unsafe_fn`, as `rulisp-runtime` did; it fires
+  nowhere. No code changed and no public item moved; BOUNDARY §12 and
+  docs/claims.md cite the shifted lines.
 
 ## 0.8.1 — 2026-11-24
 

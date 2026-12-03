@@ -48,6 +48,7 @@
 //! grammar and the type vocabulary are on [`export`], [`handle`] and
 //! [`module`].
 #![warn(missing_docs)]
+#![deny(unsafe_op_in_unsafe_fn)]
 
 pub use rulisp_macros::{export, handle, module};
 pub use rulisp_runtime as runtime;
@@ -126,8 +127,16 @@ pub trait CbArgsFor<Decl> {
 
 impl<'call, 'decl> CbArgsFor<(&'decl str,)> for (&'call str,) {
     unsafe fn invoke(fnptr: *const (), userdata: u64, args: Self) -> i32 {
+        // SAFETY: by this fn's contract `fnptr` is the trampoline for a
+        // one-string callback, and this is that trampoline's C signature (the
+        // leading u64, then pointer and length). A data pointer and a fn
+        // pointer have the same size on every target rulisp builds for;
+        // `transmute` does not compile otherwise.
         let f: unsafe extern "C" fn(u64, *const u8, usize) -> i32 =
             unsafe { std::mem::transmute(fnptr) };
+        // SAFETY: `f` is called with the signature it was defined with. The
+        // pointer and length are those of a live `&str`, and the trampoline
+        // copies the bytes into a Lisp string before it returns.
         unsafe { f(userdata, args.0.as_ptr(), args.0.len()) }
     }
 }
@@ -136,8 +145,13 @@ macro_rules! impl_cb_args_scalar {
     ($($t:ty),*) => {$(
         impl CbArgsFor<($t,)> for ($t,) {
             unsafe fn invoke(fnptr: *const (), userdata: u64, args: Self) -> i32 {
+                // SAFETY: by this fn's contract `fnptr` is the trampoline for
+                // a callback taking one `$t`, which crosses the C ABI as
+                // itself. Pointer sizes: as in the `&str` impl above.
                 let f: unsafe extern "C" fn(u64, $t) -> i32 =
                     unsafe { std::mem::transmute(fnptr) };
+                // SAFETY: `f` is called with the signature it was defined
+                // with; the argument is passed by value.
                 unsafe { f(userdata, args.0) }
             }
         }
@@ -148,16 +162,27 @@ impl_cb_args_scalar!(i8, i16, i32, i64, u16, u32, u64, f32, f64);
 
 impl CbArgsFor<(bool,)> for (bool,) {
     unsafe fn invoke(fnptr: *const (), userdata: u64, args: Self) -> i32 {
+        // SAFETY: by this fn's contract `fnptr` is the trampoline for a
+        // one-bool callback; a bool crosses the C ABI as a u8, which the
+        // trampoline reads as true when non-zero. Pointer sizes: as in the
+        // `&str` impl above.
         let f: unsafe extern "C" fn(u64, u8) -> i32 =
             unsafe { std::mem::transmute(fnptr) };
+        // SAFETY: `f` is called with the signature it was defined with; `bool
+        // as u8` is 0 or 1.
         unsafe { f(userdata, args.0 as u8) }
     }
 }
 
 impl CbArgsFor<(u8,)> for (u8,) {
     unsafe fn invoke(fnptr: *const (), userdata: u64, args: Self) -> i32 {
+        // SAFETY: by this fn's contract `fnptr` is the trampoline for a
+        // one-u8 callback, which takes the u8 as itself. Pointer sizes: as in
+        // the `&str` impl above.
         let f: unsafe extern "C" fn(u64, u8) -> i32 =
             unsafe { std::mem::transmute(fnptr) };
+        // SAFETY: `f` is called with the signature it was defined with; the
+        // argument is passed by value.
         unsafe { f(userdata, args.0) }
     }
 }
@@ -207,6 +232,15 @@ impl<A> StoredCallback<A, ()> {
     /// or its token has been unregistered or garbage-collected — a dead
     /// token fails safely, it never dangles.
     pub fn call<Args: CbArgsFor<A>>(&self, args: Args) -> Result<(), CallbackError> {
+        // SAFETY: `fnptr` reached `from_raw` from a generated shim's
+        // parameter, typed there as the stored trampoline for the declared
+        // shape `A`, and every `CbArgsFor<A>` impl in this crate transmutes
+        // it back to that signature. The trampoline is a Lisp callback
+        // defined once per shape and never removed, so the pointer outlives
+        // the token: the trampoline looks `id` up and answers a non-zero
+        // status for a dead one. On a thread the Lisp did not create this
+        // relies on the host adopting foreign threads: SBCL and CCL do, ECL
+        // does not (BOUNDARY.md §7).
         let status =
             unsafe { CbArgsFor::invoke(self.fnptr as *const (), self.id, args) };
         if status == 0 {
@@ -238,6 +272,12 @@ impl<'a, A> Callback<'a, A, ()> {
     /// signaled: the condition is stashed on the CL side — propagate with
     /// `?` and let the shim turn it into `STATUS_CB_ERR`.
     pub fn call<Args: CbArgsFor<A>>(&self, args: Args) -> Result<(), CallbackError> {
+        // SAFETY: the pointer's shape is guaranteed as in
+        // `StoredCallback::call`. The borrowed trampoline calls the closure
+        // the Lisp wrapper bound for the export call in progress: `'a` is
+        // pinned to that call's `ShimFrame` and this type is neither `Send`
+        // nor `Sync`, so this runs on the calling thread before the export
+        // returns.
         let status = unsafe { CbArgsFor::invoke(self.fnptr, self.userdata, args) };
         if status == 0 {
             Ok(())
