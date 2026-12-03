@@ -55,7 +55,7 @@
 
 (test v08.cache-sweep-removes-copies-of-exited-processes
   (if (uiop:os-windows-p)
-      (pass "skipped: a loaded DLL cannot be deleted on Windows; the hour rule stands")
+      (fiveam:skip "skipped: a loaded DLL cannot be deleted on Windows; the hour rule stands")
       (let* ((dir (rulisp::cache-directory))
              (dead (%dead-pid))
              (ext (rulisp::shared-library-type))

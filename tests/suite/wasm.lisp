@@ -489,7 +489,7 @@ refused with EPERM; a relative link that stays inside works; and a preopen
 that is itself a symlink to a directory behaves like the directory. A
 failure means a guest can read the host through a link it did not make."
   (if (uiop:os-windows-p)
-      (pass "skipped: symlinks need privileges on Windows; the `..` escape is tested above")
+      (fiveam:skip "skipped: symlinks need privileges on Windows; the `..` escape is tested above")
       (with-wasi-world (sandbox root)
         (symlink "../outside.txt" (uiop:subpathname sandbox "escape-file"))
         (symlink "../" (uiop:subpathname sandbox "escape-dir"))
@@ -717,7 +717,7 @@ handle is freed."
             (let ((after (open-fd-count)))
               (is (< (abs (- after before)) 64)
                   "descriptors survived the run: ~D before, ~D after" before after))
-            (pass "no /proc on this host; the release is asserted on Linux"))))))
+            (fiveam:skip "no /proc on this host; the release is asserted on Linux"))))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; The adversarial pass (v0.7 item 7): attacks written against the finished
@@ -744,7 +744,7 @@ guest likes — 1e9 fuel would have been days."
 at once. Opening one used to block the run until a writer came — forever,
 with none. A failure is a thread the image cannot get back."
   (if (uiop:os-windows-p)
-      (pass "skipped: no mkfifo on Windows")
+      (fiveam:skip "skipped: no mkfifo on Windows")
       (with-wasi-world (sandbox root)
         (uiop:run-program (list "mkfifo" (host-dir (uiop:subpathname sandbox "fifo"))))
         ;; a safety net, so that a regression fails instead of hanging the

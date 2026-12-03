@@ -1258,7 +1258,7 @@ recreated by the next test's ENSURE-HTTPD."
             (is (< (or (os-thread-count) 0) baseline)
                 "~D OS threads after the hook, ~D before it (a server's workers and the probe's should be gone)"
                 (os-thread-count) baseline))
-          (pass "no /proc on this host; thread-count assertion skipped")))))
+          (fiveam:skip "no /proc on this host; thread-count assertion skipped")))))
 
 (test httpd.stop-then-dump-restores
   "The flagship end to end, in a child Lisp, in the documented order: the
@@ -1271,7 +1271,7 @@ it only if the puller exited in time after the hook stopped its server,
 and CCL saved an image that faulted at exit — both measured while this
 test was written."
   #-(or sbcl ccl)
-  (pass "skipped: no uiop:dump-image on this host (ECL ships via program-op)")
+  (fiveam:skip "skipped: no uiop:dump-image on this host (ECL ships via program-op)")
   #+(or sbcl ccl)
   (let* ((tmp (uiop:temporary-directory))
          (exe (merge-pathnames (format nil "rulisp-httpd-restore-test-~A" rulisp::*process-tag*) tmp))

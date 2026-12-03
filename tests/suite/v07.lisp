@@ -63,7 +63,7 @@ when below 1."
 
 (test v07.header-only-artifact-is-refused-without-a-fault
   #-(or sbcl ccl)
-  (pass "skipped: the subprocess shape needs sbcl or ccl on PATH")
+  (fiveam:skip "skipped: the subprocess shape needs sbcl or ccl on PATH")
   #+(or sbcl ccl)
   (let* ((cut (%cut-wordbag 4096))
          (script (merge-pathnames
@@ -125,7 +125,7 @@ for a loader is a break."
     (if (not (and (> (length bytes) 64)
                   (equalp (subseq bytes 0 4) #(#x7f #x45 #x4c #x46))
                   (= 2 (aref bytes 4)) (= 1 (aref bytes 5))))
-        (pass "skipped: the artifact is not a 64-bit little-endian ELF on this host")
+        (fiveam:skip "skipped: the artifact is not a 64-bit little-endian ELF on this host")
         (let* ((phoff (rulisp::%le bytes 32 8))
                (phentsize (rulisp::%le bytes 54 2))
                (phnum (rulisp::%le bytes 56 2))

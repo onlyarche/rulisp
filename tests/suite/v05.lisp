@@ -60,7 +60,7 @@ completes ~6 collections per 600 ms where this machine completes ~30, so
 an absolute threshold measured GC speed, not inhibition."
   (ensure-crate)
   (if (null (%gc-stamp))
-      (pass "skipped: this host exposes no GC counter to observe (SBCL/CCL/ECL do)")
+      (fiveam:skip "skipped: this host exposes no GC counter to observe (SBCL/CCL/ECL do)")
       (let ((octets (make-array (* 4 1024 1024) :element-type '(unsigned-byte 8)
                                                   :initial-element 1))
             (ints (make-array 65536 :element-type '(signed-byte 64) :initial-element 3))
@@ -71,7 +71,7 @@ an absolute threshold measured GC speed, not inhibition."
           (is (eq :idle value))
           (setf control gcs))
         (if (< control 2)
-            (pass "host completes fewer than 2 collections per 600 ms (~D); too slow to observe inhibition" control)
+            (fiveam:skip "host completes fewer than 2 collections per 600 ms (~D); too slow to observe inhibition" control)
             (let ((floor (max 1 (floor control 3))))
               (multiple-value-bind (gcs value)
                   (%gcs-during (lambda () (wb-call "SLOW-SUM" octets 600)))

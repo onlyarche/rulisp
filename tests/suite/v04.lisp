@@ -154,7 +154,7 @@
 ;;; ---------------------------------------------------------------------------
 
 (test v04.ecl-toolchain-failure-is-named
-  #-ecl (pass "skipped: exercises ECL's native-compiler guard (rulisp::%define-callback-trampoline #+ecl branch)")
+  #-ecl (fiveam:skip "skipped: exercises ECL's native-compiler guard (rulisp::%define-callback-trampoline #+ecl branch)")
   #+ecl
   (let ((c::*cc* "/nonexistent/rulisp-test-cc"))
     (handler-case

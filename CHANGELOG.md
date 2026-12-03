@@ -63,6 +63,20 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   source changes. The main suite is 747 checks on SBCL and CCL (743)
   and 727 on ECL (723).
 
+### Changed
+
+- **A test the host did not run is reported as a skip, not a pass.**
+  Eighteen places in tests/suite answered `(pass "skipped: …")` where
+  the host cannot run the test — no image dump on ECL, no /proc, a
+  Windows file rule, no lone-surrogate character on CCL — so every
+  summary read `Skip: 0`. They call `fiveam:skip` now, and the summary
+  lists each skipped test with its reason under `Skip Details:`. The
+  check counts are unchanged; the passes are fewer by the skips: on
+  Linux x86-64 the main suite is 746 passes and 1 skip of 747 on SBCL,
+  745 and 2 on CCL, 723 and 4 of 727 on ECL. A skip is not a failure:
+  the runners exit 0 as before, and CI's ECL step still reads `Pass: `
+  and no non-zero `Fail:`.
+
 ## 0.8.1 — 2026-11-24
 
 **Surfaces this cycle.** A patch: none moved. *Lisp API*: the golden's

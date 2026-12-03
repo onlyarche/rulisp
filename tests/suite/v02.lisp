@@ -121,7 +121,7 @@ entry); the shim joins it, so the effect is visible on return.
 ECL cannot adopt foreign threads (it requires ecl_import_current_thread on
 the thread itself, which rulisp cannot inject) — platform limitation, see
 BOUNDARY.md §7."
-  #+ecl (pass "foreign-thread callbacks are unsupported on ECL")
+  #+ecl (fiveam:skip "foreign-thread callbacks are unsupported on ECL")
   #-ecl
   (ensure-crate)
   #-ecl

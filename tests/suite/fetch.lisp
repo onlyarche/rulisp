@@ -521,7 +521,7 @@ survive into a dumped image half-alive."
           (is (zerop (fetch-thread-count))
               "~D of the ~D tokio threads survived the dump hook"
               (fetch-thread-count) alive))
-        (pass "no /proc on this host; thread-count assertion skipped"))))
+        (fiveam:skip "no /proc on this host; thread-count assertion skipped"))))
 
 (test fetch.dump-restore-refuses
   "The flagship end-to-end: dump an image with a tokio-owning client LIVE —
@@ -529,7 +529,7 @@ the declared hook quiesces it during uiop:dump-image — then restore and
 assert the pre-dump client refuses with rulisp's typed condition while a
 fresh client works."
   #-(or sbcl ccl)
-  (pass "skipped: no uiop:dump-image on this host (ECL ships via program-op)")
+  (fiveam:skip "skipped: no uiop:dump-image on this host (ECL ships via program-op)")
   #+(or sbcl ccl)
   (let* ((tmp (uiop:temporary-directory))
          ;; per-process names — see m7: side-by-side suites must not clobber

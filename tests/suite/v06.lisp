@@ -18,7 +18,7 @@
 
 (test v06.restore-failure-leaves-no-live-foreign-pointer
   #-(or sbcl ccl)
-  (pass "skipped: no uiop:dump-image on this host (ECL ships program-op executables, docs/distribution.md Pattern B′)")
+  (fiveam:skip "skipped: no uiop:dump-image on this host (ECL ships program-op executables, docs/distribution.md Pattern B′)")
   #+(or sbcl ccl)
   (let* ((tmp (uiop:temporary-directory))
          (tag rulisp::*process-tag*)
@@ -385,7 +385,7 @@ temporary directory (per-process, so parallel suites do not collide)."
 
 (test v06.failed-load-leaves-no-cache-copy
   (if (uiop:os-windows-p)
-      (pass "skipped: a mapped DLL cannot be unlinked on Windows; the sweep handles it later")
+      (fiveam:skip "skipped: a mapped DLL cannot be unlinked on Windows; the sweep handles it later")
       (let ((renamed (%renamed-wordbag)))
         (unwind-protect
              (let ((before (length (uiop:directory-files (rulisp::cache-directory)))))
@@ -406,7 +406,7 @@ temporary directory (per-process, so parallel suites do not collide)."
   (ensure-crate)
   (let ((lone (code-char #xD800)))
     (if (null lone)
-        (pass "skipped: this host has no lone-surrogate character (CCL)")
+        (fiveam:skip "skipped: this host has no lone-surrogate character (CCL)")
         (handler-case
             (progn (wb-call "ECHO" (string lone))
                    (fail "a lone surrogate crossed the boundary as valid UTF-8"))
