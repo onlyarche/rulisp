@@ -57,8 +57,17 @@ worked; each has a check, so a slip is caught before the next step.
    when publishing, so check them here too: after step 2,
    `awk -v v=X.Y.Z '$1=="##" && $2==v {p=1; next} $1=="##" {p=0} p' CHANGELOG.md | grep -q .`
    must succeed.
-5. **Publish to crates.io, in dependency order** — each waits for the
-   previous one to be indexed:
+5. **Publish to crates.io** — one command for the three crates (cargo
+   1.90 or later; the five examples are `publish = false`):
+
+   ```sh
+   cargo publish --workspace
+   ```
+
+   cargo verifies all three before it uploads the first, then uploads
+   them dependencies first, waiting for each to be indexed.
+   `cargo publish --workspace --dry-run` shows the plan and uploads
+   nothing. One crate at a time, in dependency order, does the same:
 
    ```sh
    cargo publish -p rulisp-runtime

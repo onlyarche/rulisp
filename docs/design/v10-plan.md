@@ -136,8 +136,8 @@ The sequence of docs/releasing.md, with what is different at 1.0:
 
 1. Push the commit; wait for all eight gated jobs (six hosts, MSRV, cargo
    tests) — `tools/required-ci-green.sh` refuses the tag otherwise.
-2. `cargo publish -p rulisp-runtime`, `-p rulisp-macros`, `-p rulisp`, in
-   that order, each after the previous is indexed.
+2. `cargo publish --workspace` — the three crates, dependencies first,
+   each after the previous is indexed.
 3. `git tag v1.0.0 && git push origin v1.0.0` — blobs.yml builds, audits
    and attaches **sixteen** assets (four hosts × four examples) and
    re-audits them; `gh release view v1.0.0 --json assets --jq

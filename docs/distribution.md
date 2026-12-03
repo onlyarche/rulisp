@@ -252,12 +252,11 @@ system to Ultralisp/ocicl.
 
 ## Publishing rulisp itself
 
-Order matters (dependencies first):
+One command publishes the three crates, dependencies first (the examples
+are `publish = false`):
 
 ```sh
-cargo publish -p rulisp-runtime
-cargo publish -p rulisp-macros
-cargo publish -p rulisp
+cargo publish --workspace
 ```
 
 The ASDF system (`lisp/rulisp.asd`) goes to Ultralisp (GitHub app or manual
