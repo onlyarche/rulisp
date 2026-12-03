@@ -65,6 +65,21 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
 
 ### Changed
 
+- **The documents say what the Windows job shows for the HTTP server
+  example.** README §Status, docs/installation.md, docs/stability.md §5
+  and the registers called `make test-httpd` "best-effort on Windows".
+  Its step has failed in all 19 runs it has had there (from 2026-10-02;
+  four tests today: `httpd.body-drip-is-408`,
+  `httpd.bodies-in-flight-are-bounded`,
+  `httpd.after-shutdown-answers-immediately`, `httpd.veneer-hello`),
+  and `continue-on-error` reports a failed step as a success, so no
+  page and no job result showed it. The pages now say that the Windows
+  job runs both example suites without failing on them, that fetch
+  passes there and that four httpd tests fail. In CI each of the two
+  steps is followed by one that prints a warning annotation when it
+  failed; no job's result changes. Nothing in the example changed:
+  whether it is fixed on Windows or declared unsupported there is not
+  decided.
 - **A test the host did not run is reported as a skip, not a pass.**
   Eighteen places in tests/suite answered `(pass "skipped: …")` where
   the host cannot run the test — no image dump on ECL, no /proc, a

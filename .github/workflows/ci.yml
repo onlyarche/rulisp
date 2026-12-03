@@ -265,14 +265,24 @@ jobs:
       # first time the fetch suite runs on Windows (fetch.dll ships in every
       # release); promoted by the written procedure once it has a streak
       - name: fetch suite (best-effort on Windows)
+        id: fetch_windows
         continue-on-error: true
         run: make test-fetch
-      # the httpd suite's first runs on Windows (httpd ships as source — no
-      # httpd.dll in a release): best-effort, promoted by the written procedure
-      # once it has a streak — counted from its first green run on main
+      # continue-on-error makes the jobs API report a failed step as
+      # `success`: say it where the run's summary shows it. Changes no result
+      - name: warn that the fetch suite failed (best-effort)
+        if: steps.fetch_windows.outcome == 'failure'
+        run: echo "::warning::fetch suite on Windows failed (best-effort)"
+      # the httpd suite on Windows (httpd ships as source — no httpd.dll in
+      # a release): it has failed in every run so far (ROADMAP v0.8.2 item 9),
+      # so it has no streak — one is counted from the logs, not the conclusion
       - name: httpd suite (best-effort on Windows)
+        id: httpd_windows
         continue-on-error: true
         run: make test-httpd
+      - name: warn that the httpd suite failed (best-effort)
+        if: steps.httpd_windows.outcome == 'failure'
+        run: echo "::warning::httpd suite on Windows failed (best-effort)"
 
   ecl-linux:
     # Promoted to required 2026-09-02 after 24 consecutive green runs since
