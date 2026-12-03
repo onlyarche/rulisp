@@ -32,10 +32,10 @@ jobs:
         run: make audit
       # docs/stability.md §1, the Rust surface: this tree against the
       # latest crates.io release — does it break a consumer of that
-      # release? The release type is `patch` up to the 1.0.0 commit: the 1.0
-      # cycle adds no Rust API item before it (an added item fails; a free
-      # fn or a module has no lint — read the diff), and that commit sets
-      # `major` for its push. rulisp::runtime is checked too until 1.0 hides it.
+      # release? The release type is the open cycle's: `patch` during
+      # 0.8.2 (an added item fails too; a free fn or a module has no lint —
+      # read the diff), `minor` in a 0.x+1 cycle, where Cargo's 0.x rule
+      # would license breaks. rulisp::runtime is checked too until 1.0 hides it.
       - name: Rust API gate (cargo-semver-checks vs the crates.io release, as a patch)
         uses: obi1kenobi/cargo-semver-checks-action@v2
         with:

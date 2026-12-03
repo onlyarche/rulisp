@@ -1,17 +1,78 @@
 # Roadmap
 
-## 1.0 — the freeze (next)
+## 1.0 — the freeze (not scheduled)
 
-What the 1.0.0 commit contains, measured in advance with
+What a 1.0.0 commit would contain, measured in advance with
 cargo-semver-checks, the release-day sequence, the commit that opens
 1.1 and the Quicklisp issue text:
-[docs/design/v10-plan.md](docs/design/v10-plan.md). The cycle is
-open; its gates compare against v0.8.1.
+[docs/design/v10-plan.md](docs/design/v10-plan.md). 1.0 has no plan
+date and no open cycle: it is the release the maintainer makes when
+they judge the project complete (said 2026-12-03). Until then the plan
+stays the description of that commit.
+
+## v0.8.2 — the carried backlog, the part that needs no decision (next)
+
+A patch (docs/stability.md §2): nothing on the four surfaces moves. No
+Rust API item is added, removed or changed (cargo-semver-checks against
+crates.io 0.8.1, run as a `patch` for the cycle), the Lisp API golden's
+47 rows stay byte-identical to v0.8.1 (`git diff --quiet v0.8.1 HEAD --
+tests/golden/lisp-api.sexp lisp/src/package.lisp` exits 0 today and
+must at the tag), ABI 1 and `:schema` 1 stand. What the cycle does is
+what the 2026-12-03 re-verification of the carried backlog found: the
+100 items earlier reviews left open were re-read against the tree at
+5d2fbb8 — 21 already fixed, 79 live — and this patch takes the live
+ones that need no maintainer decision. They are of four kinds: a test
+that does not reach what its name says, or a behaviour no test reads;
+a failing step CI reports as green; a release gate that trusts one API
+call; workflows whose actions and network fetches float. Docstrings,
+comments, tests, tools, CI and documents change; no export, no public
+Rust item, no manifest key. The cycle is open (opened by 2b7e163 on
+2026-11-24 under 1.0's name; re-labelled 0.8.2 on 2026-12-03, when the
+maintainer said 1.0 has no plan and no date): its gates compare against
+v0.8.1 throughout — the Makefile's `PREV`, ci.yml's compat step and
+both `gh release download` lines — and the pins move to v0.8.2 when it
+ships. No plan file: a patch's items are listed here.
+The dist, recorded and left alone: on 2026-12-03 `sh tools/check-dist.sh`
+printed `ultralisp serves rulisp 0.8.0
+(onlyarche-rulisp-20261112173124.tgz), not 0.8.1`; the Ultralisp
+project page shows the last check failed inside Ultralisp's own `qlot
+update` step (`CALL-WITH-FRESH-QUICKLISP`), before any rulisp code
+loads; and of the 2,149 archives in the dist's release index (dist
+version 20261202052000) none was built after 2026-11-19. That is
+outside the tree, and nothing in the tree changes for it.
+Budget 6 S + 6 M; item 12 holds one more S, reserved for what the review
+finds.
+
+1. ✅ **Open the cycle on the right name.** CHANGELOG.md's `## Unreleased (1.0 development)` → `(0.8.2 development)`; the 1.0 section's heading loses "(next)", says 1.0 is not scheduled, and its "cycle is open" sentence moves into this section; each sentence that scheduled 1.0 states the rule instead — the comment above the Rust API gate in .github/workflows/ci.yml (six lines kept, `release-type: patch` untouched), docs/stability.md §1 and §8, docs/releasing.md step 9, docs/design/v10-plan.md's status line, §2 step 4 and §4; v10-plan §5 gains the bullet that httpd ships source-only with the adversarial pass unrun; the dist record above. Acceptance: `git grep -n '1\.0 development' CHANGELOG.md` empty; this section's list carries 11 ☐ and 1 ✅; `git grep -n -i adversarial docs/design/v10-plan.md` prints one line in §5; `wc -l .github/workflows/ci.yml` = 374 as before; `make check-versions check-1.0` (S). Done 2026-12-03 by the commit that adds this section. Evidence: `git grep -n '1\.0 development' CHANGELOG.md` prints nothing; `git grep -c '^[0-9]*\. ☐' ROADMAP.md` went from 1 (v0.8 item 5) to 12; ci.yml keeps 374 lines and parses to the same YAML as its parent (comment lines only); `make check-versions check-1.0` pass (47 exports = 47 golden rows, 0 unverified); the golden check above exits 0. The dist's numbers were read that day: `sh tools/check-dist.sh` exited 1 with the line quoted above, and the release index of dist version 20261202052000 lists 2,149 archives, the newest stamped 20261119045423. The gates were already at v0.8.1 (2b7e163) and stay. History is left as written: the v0.8.1 section gained one sentence naming 2b7e163 and this item, nothing else.
+2. ☐ **Small truths: a test header's count, an undeclared dependency in a test, a register row that rots.** crates/rulisp/tests/compile_fail.rs:1 says "the five forbidden shapes" over ten ui cases and loses the count; tests/suite/httpd.lisp's one `alexandria:flatten` becomes a local function, so lisp/rulisp.asd's test system (`#:rulisp #:fiveam`) names everything the suite uses; the docs/claims.md row on crates.io hosting the three crates keeps its dated index reading as history and stops quoting the release's own pin, which is stale at every release. Acceptance: `git grep -n 'five forbidden' crates/` empty; `git grep -n 'alexandria:' lisp tests examples` empty; `git grep -n 'requires rulisp-macros/rulisp-runtime 0\.8\.0' docs/claims.md` empty; `make test-httpd` green; `git diff --stat` touches nothing under crates/*/src or tests/golden (S).
+3. ☐ **Release gate script: resolve the SHA, retry the API.** tools/required-ci-green.sh takes a short SHA today and answers `release refused: no CI run for …`, and one failed `gh api` call refuses a release. Inside the lookup branch (so the `JOBS_TSV` self-test hook keeps accepting any token) the argument is resolved with `git rev-parse --verify "$1^{commit}"`, or refused with a message when it is not a commit, and the two `gh api` calls get three attempts with a pause; docs/releasing.md keeps `rerun-failed-jobs` as the fallback. Acceptance: `sh tools/required-ci-green.sh 2b7e163` reaches the verdict the full SHA does; `sh tools/required-ci-green.sh nonsense` exits non-zero naming the argument; under `JOBS_TSV` a file with a red `cargo tests` row exits 1 and an all-green one exits 0 (S).
+4. ☐ **The two fetch tests reach their bound.** `fetch.ready-queue-is-bounded` makes more requests than READY_CAP (4096) on a private client, drains, and asserts 4096 remain with the oldest dropped; `fetch.dump-hook-quiesces` reads the thread count with the client alive and asserts a strict drop after the hook (Linux /proc; other hosts keep the skip); SECURITY.md and the claims rows that say no test reaches the cap cite the tests again. Timing the 2000 ms shutdown bound is not in this item. Acceptance: `make test-fetch` green; mutation on a scratch copy: READY_CAP at 8192 fails the first test, the hook's `shutdown_timeout` call removed fails the second; `git grep -n 'no test reaches the cap' SECURITY.md docs/claims.md` empty (M).
+5. ☐ **The eleven untested condition readers get a test.** One suite test, run by tests/run-m4.lisp on SBCL, CCL and ECL, provokes each condition through the existing fixtures and reads the eleven exported readers no test or example calls today (build-error-command, crate-not-loaded-name, invalid-argument-function-name, invalid-handle-function-name, rulisp-version-skew-built-with, -crate and -loader, rust-error-function-name, rust-panic-function-name, stale-crate-generation, stale-handle-generation), asserting the values docs/usage.md shows; the register rows for those readers cite the test instead of a dated hand evaluation. No export added. Acceptance: `git grep -n -w <name> -- tests/suite` prints a line for each of the eleven; `make test-m4` green; on the rows naming those readers docs/claims.md says neither "no suite test" nor "evaluated on SBCL 2.1.11 on 2026-11-17" (the other eleven "no suite test" rows are fetch's and httpd's, not this item's); the golden check above exits 0 (M).
+6. ☐ **The non-string panic payload pinned by a test.** tests/inbox-fixture (not a published crate, and not wordbag, which must stay identical to the oracle) gains an export that calls `std::panic::panic_any(7u8)`, and a v09 test asserts the message "panic (non-string payload)" (crates/rulisp-runtime/src/lib.rs); BOUNDARY §12's row drops "(branch untested)", its legend gains one sentence that a runtime-check or test row may state a limit in its cell, and the loader's docstring for `rust-panic-message` (lisp/src/crate.lisp, "a non-string payload reads as its type") is reworded in place to what the runtime does. Acceptance: `git grep -n 'branch untested' BOUNDARY.md` empty; `git grep -n -i panic_any tests` prints the fixture; `make test-m4` green; mutation on a scratch copy: the runtime's message string changed fails the test; `git diff --stat -- crates/` empty (M).
+7. ☐ **Skipped tests reported as skips.** Eighteen `(pass "…")` sites in tests/suite that report a test the host did not run become `(fiveam:skip "…")` — the fifteen that say "skipped", plus wasm.lisp's "no /proc on this host", v02.lisp's ECL line and v05.lisp's slow-host line; v04.lisp's "armed grenade abandoned to GC" is a real pass and stays. Check counts quoted in the documents are re-stated where they change (`make compat` runs the previous release's suite, so its number stays), and ci.yml's ECL grep is checked against the new output. Acceptance: `git grep -c '(pass "' tests/suite` sums to 1; `git grep -c 'fiveam:skip' tests/suite` sums to 18; the commit's CI logs print a non-zero `Skip:` on SBCL/Linux, ECL and Windows with the eight gated jobs green (M).
+8. ☐ **Unsafe blocks carry their SAFETY reason.** A `// SAFETY:` line on each of the 17 `unsafe {}` blocks in crates/rulisp and crates/rulisp-runtime, one comment per shape for the 24 in rulisp-macros' `quote!` templates, and `#![deny(unsafe_op_in_unsafe_fn)]` in crates/rulisp/src/lib.rs as rulisp-runtime has it; the comments shift lines in cited files, so BOUNDARY §12 and docs/claims.md are re-anchored in the same commit. No public item changes. Acceptance: `git grep -c SAFETY crates/rulisp/src/lib.rs crates/rulisp-runtime/src/lib.rs` sums to at least 17; `git grep -n unsafe_op_in_unsafe_fn crates` prints two crates; `cargo test --workspace` green; the Rust API gate green as a patch on the push; `make check-1.0` (M).
+9. ☐ **Windows httpd: say what CI shows, and make a best-effort failure visible.** The httpd suite's step fails on Windows behind `continue-on-error`, which the jobs API reports as success (run 47060261433: `Did 221 checks … Fail: 4`, then `test-httpd] Error 1`, the job green). ci.yml's comment stops saying the streak is "counted from its first green run"; both best-effort steps get an `id` and a following step that prints a `::warning::` when the outcome is failure; this file records the count from the saved logs with the failing tests' names, and that streaks are counted from logs; README, docs/installation.md, docs/stability.md §5, the two claims rows and BOUNDARY §12's httpd rows stop calling the httpd suite "best-effort" on Windows without saying four of its tests fail there. Fixing it or declaring it unsupported is not this item's. Acceptance: the commit's Windows job carries an annotation naming the httpd step; `git grep -n 'first green run' .github/workflows/ci.yml` empty; `git grep -c 'BODY-DRIP-IS-408' ROADMAP.md` = 1; every hit of `git grep -n -i 'best-effort on Windows' README.md docs BOUNDARY.md` outside docs/design names fetch only or states the failure (S).
+10. ☐ **Workflows: actions pinned by commit SHA, permissions in the tree.** Every `uses:` in ci.yml and blobs.yml names a full commit SHA with the tag in a trailing comment — `dtolnay/rust-toolchain`, whose ref is also its toolchain selector, by SHA plus an explicit `toolchain: stable`; `permissions: contents: read` at the top of ci.yml; .github/dependabot.yml with a `github-actions` entry only. The version of cargo-semver-checks the pinned action installs stays unpinned (a decision, below). Acceptance: `git grep -n 'uses:' .github | grep -v -E '@[0-9a-f]{40}'` prints nothing; `git grep -n '^permissions' .github/workflows/ci.yml` prints one line; the commit's run is green on the eight gated jobs and prints a `rustc 1.` line; a `publish=false` dispatch of blobs.yml prints `re-audited 16 assets` (S).
+11. ☐ **Required jobs retry their network fetches.** tools/retry.sh (`retry.sh N SLEEP CMD…`) wraps both `gh release download` steps, the CCL tarball (fetched with `curl -fsSL`, so an HTTP error fails instead of saving an error page), and the apt and brew installs. Acceptance: `sh tools/retry.sh 3 0 false` exits non-zero after three attempts and `sh tools/retry.sh 3 0 true` exits 0; `git grep -n 'curl -sL' .github` empty; the commit's run is green on the eight gated jobs at attempt 1 (M).
+12. ☐ **Close the cycle: the review of v0.8.1..HEAD, what it finds, and the release.** The pre-release review of the cycle's diff, with one S reserved for what it finds; docs/stability.md §3's review sentence and §8's status sentence re-dated; then docs/releasing.md's steps for 0.8.2, with the surfaces paragraph in CHANGELOG. Acceptance: the review's findings recorded here with their evidence; `git diff --quiet v0.8.1 HEAD -- tests/golden/lisp-api.sexp lisp/src/package.lisp` exits 0 at the tag; `make check-versions check-1.0`; `sh tools/required-ci-green.sh` on the release commit (S).
+
+Not in this patch. What waits on a maintainer decision: promoting the
+Windows fetch step to required (v0.8 item 5's open box, carried again:
+it moves the host matrix); whether Windows httpd is fixed or declared
+unsupported; which implementation versions the support table claims;
+the three WASI behaviours 0.7 probed and did not pin; checksums and an
+advisory policy for the release blobs; rustfmt and clippy; Miri; and
+pinning the cargo-semver-checks version the gate runs. What belongs to a
+1.0 freeze, unscheduled: the text of the 1.x contract, re-measuring
+docs/design/v10-plan.md on the tree and toolchain of that day, and the
+Quicklisp submission.
 
 ## v0.8.1 — the documents and the examples, tidied
 
 **Released as 0.8.1** (2026-11-24): fourteen items ✅, none cut or
-carried; no surface moved.
+carried; no surface moved. The commit that moved the pins to v0.8.1
+(2b7e163, 2026-11-24) opened the following cycle under 1.0's name; the
+v0.8.2 section's item 1 re-labelled it 0.8.2 on 2026-12-03.
 
 A patch (docs/stability.md §2): nothing on the four surfaces moves. No
 Rust API item is added or removed (cargo-semver-checks against crates.io

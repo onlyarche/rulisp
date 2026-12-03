@@ -31,11 +31,11 @@ additive change regenerates the golden in the same commit (from SBCL,
 `(rulisp/test::write-lisp-api-golden)`) with a CHANGELOG line; a removal
 or a changed signature fails the test and does not land in a minor.
 
-The Rust surface's gates: `cargo-semver-checks --release-type minor` (`patch`
-in a patch cycle and until the 1.0.0 commit) against the latest crates.io
-release in the `cargo tests` CI job (the tree stays at the released version
-until a release, so it asks whether this tree breaks a consumer of it); the
-manifest byte gates `fx.golden-manifest` and `manifest_matches_golden`; and
+The Rust surface's gates: `cargo-semver-checks --release-type minor`
+(`patch` in a patch cycle) against the latest crates.io release in the
+`cargo tests` CI job (the tree stays at the released version until a
+release, so it asks whether this tree breaks a consumer of it); the manifest
+byte gates `fx.golden-manifest` and `manifest_matches_golden`; and
 `make test-m2` against the hand-written ABI oracle.
 
 The previous release is the yardstick, on every push: `make compat` in
@@ -201,8 +201,8 @@ cycles (0.6, 0.7, 0.8) and the 0.8.1 patch with no break on any surface;
 0.7 and 0.8.1 moved none at all and 0.8 moved one, additively — the Rust
 API gained `rulisp::Inbox` (CHANGELOG's surfaces paragraphs); 4 holds; 5
 mechanical part holds — the tarball is down to one `.asd` — and the
-submission waits for 1.0, which follows 0.8.1. What the 1.0.0 commit
-contains is written down and measured:
+submission waits for 1.0, which is not scheduled. What a 1.0.0 commit
+would contain is written down and measured:
 docs/design/v10-plan.md.
 
 ## 9. Quicklisp prerequisites (listed, not scheduled)

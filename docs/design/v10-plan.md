@@ -1,7 +1,10 @@
 # rulisp 1.0.0 — the freeze, planned from a measured rehearsal
 
-**Status:** written at the close of v0.7 (2026-09-30), to be executed
-after 0.8.1 (the patch decided 2026-11-04). Nothing here changes the tree today. Every number below was
+**Status:** written at the close of v0.7 (2026-09-30); not scheduled —
+1.0 is the release the maintainer makes when they judge the project
+complete (said 2026-12-03), and this is what its commit would contain.
+ROADMAP.md's 1.0 section points here; the open cycle's items are in the
+section below it. Nothing here changes the tree today. Every number below was
 measured on the 0.7 tree with `cargo-semver-checks 0.50.0` against the
 crates.io 0.6.0 baseline, in a scratch export (`git archive HEAD`), and
 can be measured again with the commands given.
@@ -98,9 +101,9 @@ One commit, in this order, each step with its check:
    stability §2's "(1.0.0 everywhere today)".
    Check: `make check-versions`.
 4. **The gate, for this one push.** `.github/workflows/ci.yml`:
-   `release-type: major` on the Rust API step — from `patch`, which
-   it ran as through 0.8.1 and the 1.0 cycle's commits before this
-   one. Before pushing, by hand:
+   `release-type: major` on the Rust API step — from the value of
+   the cycle open before this commit (`patch` through 0.8.1 and
+   0.8.2). Before pushing, by hand:
    `cargo semver-checks check-release -p rulisp -p rulisp-runtime
    --release-type minor` on the commit — its **only** findings must be
    the five `*_now_doc_hidden` lints on `rulisp-runtime`. Anything else
@@ -174,13 +177,11 @@ The sequence of docs/releasing.md, with what is different at 1.0:
 
 docs/releasing.md step 9, plus what only 1.0 changes:
 
-- `release-type: minor` in ci.yml (it ran `patch` through 0.8.1 and
-  the 1.0 cycle's earlier commits, `major` for the 1.0 push) — after
-  1.0.0 is on crates.io, so the baseline the tool fetches is 1.0.0
-  (docs/releasing.md step 9 says so); the same commit cuts step 9's
-  sentence about 0.8.1 and 1.0 down to the rule (the cycle's kind:
-  `patch` or `minor`), and docs/stability.md §1's gate sentence back
-  to it.
+- `release-type: minor` in ci.yml (`major` was for the 1.0 push
+  only) — after 1.0.0 is on crates.io, so the baseline the tool
+  fetches is 1.0.0 (docs/releasing.md step 9 says so); the same commit
+  cuts step 9's sentence about a 1.0.0 commit down to the rule (the
+  cycle's kind: `patch` or `minor`).
 - The pins move: `make compat PREV=v1.0.0`, `gh release download v1.0.0`
   on the SBCL/Linux job and on the aarch64 job.
 - From here `make compat`'s API subset check is the Lisp surface's
@@ -200,3 +201,7 @@ docs/releasing.md step 9, plus what only 1.0 changes:
 - **An ABI bump.** `abi_version()` is 1 and 1.0 ships it.
 - **Removing `rulisp::runtime`.** Hidden, not removed: generated code
   needs the path.
+- **An httpd release asset, or its adversarial pass.** httpd ships as
+  source: the pass was not run and is not scheduled (SECURITY.md,
+  "attacks nobody ran"; ROADMAP "Later / exploratory"), and a blob
+  waits on it — additive in 1.x.

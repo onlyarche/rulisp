@@ -107,15 +107,13 @@ worked; each has a check, so a slip is caught before the next step.
    they cannot be moved at step 1. In the same file, set the Rust API
    gate's `release-type` — and the word in its step name and in the
    comment above it — to the kind of release the cycle being opened
-   is: `patch` for a patch cycle, `minor` for a minor. After 0.8.1 it
-   stays `patch` up to the 1.0.0 commit (the 1.0 cycle's commits before
-   it are to add no Rust API item), and docs/stability.md §1's gate
-   sentence says so from the commit that opens that cycle — "`minor`
-   (`patch` in a patch cycle)" alone does not cover it. The 1.0.0
-   commit sets `major` for its one push (docs/design/v10-plan.md §2
-   step 4), and the commit that opens 1.1 sets `minor` once crates.io
-   serves 1.0.0 — the release the gate then compares against.
-   ROADMAP's stub for the next cycle says the cycle is open.
+   is: `patch` for a patch cycle, `minor` for a minor
+   (docs/stability.md §1's gate sentence states the same rule). A 1.0.0
+   commit, when the maintainer makes one, would set `major` for its one
+   push (docs/design/v10-plan.md §2 step 4), and the commit that opens
+   1.1 would set `minor` once crates.io serves 1.0.0 — the release the
+   gate then compares against. ROADMAP's section for the next cycle
+   says the cycle is open.
 
 **Yanking.** A release found unsound is yanked from crates.io
 (`cargo yank --vers X.Y.Z -p <crate>`, all three crates) and the GitHub
