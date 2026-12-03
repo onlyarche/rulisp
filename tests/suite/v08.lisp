@@ -80,3 +80,104 @@
                (is (probe-file live-old) "a copy of a live process (this one) was deleted")
                (is (probe-file current) "the current copy was swept"))
           (dolist (f files) (ignore-errors (delete-file f)))))))
+
+;;; ---------------------------------------------------------------------------
+;;; Eleven exported condition readers were called by no test or example
+;;; (0.8.2 item 5), while docs/usage.md's "Conditions and restarts" shows
+;;; what they return. One test provokes each class and reads them:
+;;; the function-name readers are "crate:function" in lower case, the two
+;;; generations are the handle's and the calling wrapper's, the name of a
+;;; crate that is not loaded is the name asked for, and build-error-command
+;;; is the command line — NIL where the loader refused before running cargo.
+;;; ---------------------------------------------------------------------------
+
+(defun %condition-of (thunk)
+  "The condition THUNK signals (errors and warnings alike), or NIL."
+  (handler-case (progn (funcall thunk) nil)
+    ((or error warning) (c) c)))
+
+(test v08.condition-readers
+  (ensure-crate)
+  ;; rust-error, rust-panic, invalid-argument: the Lisp function called
+  (let ((c (%condition-of (lambda () (wb-call "PARSE-NUMBER" "42x")))))
+    (is (typep c 'rulisp:rust-error))
+    (is (equal "wordbag:parse-number" (rulisp:rust-error-function-name c))))
+  (let ((c (%condition-of (lambda () (wb-call "ALWAYS-PANIC")))))
+    (is (typep c 'rulisp:rust-panic))
+    (is (equal "wordbag:always-panic" (rulisp:rust-panic-function-name c))))
+  ;; (a handle parameter given something else; an octet sequence or a :vec
+  ;; refused in lisp/src/ffi.lisp carries no function name: the reader is
+  ;; NIL there, which this test does not pin)
+  (let ((c (%condition-of (lambda () (wb-call "WORD-BAG-LEN" 5)))))
+    (is (typep c 'rulisp:invalid-argument))
+    (is (equal "wordbag:word-bag-len" (rulisp:invalid-argument-function-name c))))
+  ;; a freed handle, then a stale one: the function, and the generations
+  ;; of the handle and of the wrapper that refused it
+  (let ((bag (make-bag "w")))
+    (rulisp:free bag)
+    (let ((c (%condition-of (lambda () (wb-call "WORD-BAG-LEN" bag)))))
+      (is (typep c 'rulisp:freed-handle-error))
+      (is (equal "wordbag:word-bag-len" (rulisp:invalid-handle-function-name c)))))
+  (let ((bag (make-bag "w"))
+        (born (rulisp:crate-generation *crate*)))
+    (rulisp:use-crate *crate-dir*)      ; generation + 1, same build
+    (let ((c (%condition-of (lambda () (wb-call "WORD-BAG-LEN" bag)))))
+      (is (typep c 'rulisp:stale-handle-error))
+      (is (equal "wordbag:word-bag-len" (rulisp:invalid-handle-function-name c)))
+      (is (eql born (rulisp:stale-handle-generation c)))
+      (is (eql (1+ born) (rulisp:stale-crate-generation c)))
+      (is (eql (rulisp:crate-generation *crate*) (rulisp:stale-crate-generation c))))
+    (is (eq t (rulisp:free bag))))
+  ;; a crate that is not loaded: the name as the registry keys it, or the
+  ;; artifact path as it was given
+  (let ((c (%condition-of (lambda () (rulisp:reload-crate "No-Such-Crate")))))
+    (is (typep c 'rulisp:crate-not-loaded-error))
+    (is (equal "no-such-crate" (rulisp:crate-not-loaded-name c))))
+  (let* ((path (merge-pathnames "rulisp-no-such-artifact.so" (uiop:temporary-directory)))
+         (c (%condition-of (lambda () (rulisp:load-crate path)))))
+    (is (typep c 'rulisp:crate-not-loaded-error))
+    (is (equal (namestring path) (rulisp:crate-not-loaded-name c))))
+  ;; build-error: the command line of a cargo that ran (or could not), and
+  ;; NIL with no restart where there is no Cargo.toml or no [package] name
+  (let* ((cargo "/nonexistent/rulisp-no-such-cargo")
+         (rulisp::*cargo* cargo)
+         (c (%condition-of (lambda () (rulisp:use-crate *crate-dir*))))
+         (command (and (typep c 'rulisp:build-error) (rulisp:build-error-command c)))
+         (toml (uiop:native-namestring (merge-pathnames "Cargo.toml" *crate-dir*))))
+    (is (stringp command) "expected a build-error with a command line, got ~S" c)
+    (when (stringp command)
+      (is (eql 0 (search (format nil "~A build --manifest-path ~A --target-dir " cargo toml)
+                         command))
+          "the command line is ~S" command)))
+  (let* ((dir (merge-pathnames "rulisp-condition-readers/" (uiop:temporary-directory)))
+         (toml (merge-pathnames "Cargo.toml" dir)))
+    (ensure-directories-exist dir)
+    (unwind-protect
+         (flet ((refused (expected)
+                  (let ((seen nil))
+                    (handler-case
+                        (handler-bind ((rulisp:build-error
+                                         (lambda (e)
+                                           (setf seen (list (rulisp:build-error-command e)
+                                                            (find-restart 'rulisp:retry-build e)
+                                                            (rulisp:build-error-stderr e))))))
+                          (rulisp:use-crate dir))
+                      (rulisp:build-error () nil))
+                    (is (and seen (null (first seen)) (null (second seen))
+                             (eql 0 (search expected (third seen))))
+                        "expected a build-error ~S with command NIL and no retry-build, got ~S"
+                        expected seen))))
+           (when (probe-file toml) (delete-file toml))
+           (refused "no Cargo.toml in ")
+           (with-open-file (s toml :direction :output :if-exists :supersede)
+             (format s "[workspace]~%"))
+           (refused "no [package] name in "))
+      (uiop:delete-directory-tree dir :validate t :if-does-not-exist :ignore)))
+  ;; rulisp-version-skew: the crate, its version and the loader's
+  (let ((c (%condition-of
+            (lambda () (rulisp::parse-manifest (%manifest-with-rulisp-version "99.0.0"))))))
+    (is (typep c 'rulisp:rulisp-version-skew))
+    (is (typep c 'style-warning))
+    (is (equal "x" (rulisp:rulisp-version-skew-crate c)))
+    (is (equal "99.0.0" (rulisp:rulisp-version-skew-built-with c)))
+    (is (equal rulisp::*rulisp-version* (rulisp:rulisp-version-skew-loader c)))))

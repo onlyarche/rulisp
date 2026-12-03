@@ -35,6 +35,23 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   test reaches the cap or holds the threads' exit. The fetch suite is
   134 checks (132).
 
+### Added
+
+- **A test reads the eleven condition readers no test called.**
+  `rust-error-function-name`, `rust-panic-function-name`,
+  `invalid-argument-function-name`, `invalid-handle-function-name`,
+  `stale-handle-generation`, `stale-crate-generation`,
+  `crate-not-loaded-name`, `build-error-command` and the three
+  `rulisp-version-skew-` readers were exported, documented in
+  docs/usage.md with hand-run transcripts, and read by no test or
+  example. `v08.condition-readers` provokes each condition on wordbag
+  and asserts what they return: "crate:function" in lower case, the
+  handle's and the wrapper's generations, the name or path asked for,
+  cargo's command line as one string — `NIL` with no `retry-build`
+  restart for a directory that has no Cargo.toml or no `[package]`
+  name. No export is added. The main suite is 743 checks on SBCL and
+  CCL (716) and 723 on ECL (696).
+
 ## 0.8.1 — 2026-11-24
 
 **Surfaces this cycle.** A patch: none moved. *Lisp API*: the golden's
