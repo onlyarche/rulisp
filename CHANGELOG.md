@@ -24,6 +24,16 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   40 hex digits pass, and anything else is refused by name with exit 2)
   and gives each `gh api` call three attempts five seconds apart. The
   `JOBS_TSV` self-test path is unchanged.
+- **Two tests of the fetch example can now fail on what they are named
+  for.** `fetch.ready-queue-is-bounded` made 40 requests against a cap
+  of 4096; it makes 4200 and asserts that exactly 4096 ids remain and
+  that the oldest 104 are the ones dropped. `fetch.dump-hook-quiesces`
+  compared the process's thread count with a baseline taken while the
+  client was alive; it counts the threads named `rulisp-fetch` in
+  /proc/self/task and asserts none is left after the hook (Linux; other
+  hosts skip the count as before). SECURITY.md no longer says that no
+  test reaches the cap or holds the threads' exit. The fetch suite is
+  134 checks (132).
 
 ## 0.8.1 — 2026-11-24
 

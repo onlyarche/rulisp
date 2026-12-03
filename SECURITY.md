@@ -210,8 +210,7 @@ It bounds:
   request; the transfer then waits for the reader, and after STALL-MS it
   fails with kind "stalled" instead of holding the socket (no test)
 - **the ready queue** — 4096 ids, the oldest dropped, since nothing
-  obliges a caller to drain it (no test reaches the cap:
-  `fetch.ready-queue-is-bounded` makes 40 requests)
+  obliges a caller to drain it (`fetch.ready-queue-is-bounded`)
 - **what Lisp can put on the wire** — the veneer refuses an empty or
   malformed header name and a value with CR, LF or NUL before a byte is
   sent, and the crate refuses a block whose fields do not end in CRLF
@@ -234,8 +233,7 @@ It bounds:
   with requests in flight, and its tokio threads exit; in the restored
   image the old client signals `rulisp:stale-handle-error` and a fresh
   one works (`fetch.dump-hook-quiesces`, `fetch.dump-restore-refuses`;
-  no test holds the threads' exit: the first counts them against a
-  baseline taken with the client alive)
+  the first counts the threads on Linux only, where /proc names them)
 
 It does not bound:
 

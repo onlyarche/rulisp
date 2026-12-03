@@ -386,19 +386,28 @@ inj: 1") ("bad name" . "a") ("x:y" . "a")))
 
 (test fetch.ready-queue-is-bounded
   "Nothing in the veneer drains the ready queue, so an unbounded one grows
-by one id per request for the life of the client."
+by one id per request for the life of the client. This crosses the cap
+(READY_CAP = 4096 in examples/fetch/src/lib.rs) by K requests: exactly
+4096 ids must remain, and the K oldest must be the ones dropped."
   (ensure-fetch)
-  (let ((c (fc "MAKE-CLIENT" 1 4 4 3000)))
+  (let ((c (fc "MAKE-CLIENT" 1 4 4 3000))
+        (cap 4096) (k 104))
     (unwind-protect
          (let ((base (fc "CLIENT-START-TEST-SERVER" c)))
-           (dotimes (i 40)
+           ;; a private client numbers its requests from 1, and each one
+           ;; settles before the next starts: ids enter the queue in order
+           (dotimes (i (+ cap k))
              (let ((r (fc "MAKE-REQ" c "GET" (format nil "~A/bytes/16" base)
                           nil nil nil 10000 0)))
                (slurp r)
                (rulisp:free r)))
-           (let ((n 0))
+           (let* ((first (fc "CLIENT-NEXT-READY" c 0))
+                  (n (if first 1 0)))
              (loop while (fc "CLIENT-NEXT-READY" c 0) do (incf n))
-             (is (<= n 4096) "ready queue held ~D ids" n)))
+             (is (= n cap) "ready queue held ~D ids" n)
+             (is (eql first (1+ k))
+                 "the oldest id left is ~S, not ~D: the cap dropped the wrong end"
+                 first (1+ k))))
       (fc "CLIENT-SHUTDOWN" c 200)
       (rulisp:free c))))
 
@@ -463,15 +472,30 @@ bt:all-threads). NIL where /proc is unavailable."
               when (and (> (length line) 8) (string= "Threads:" line :end2 8))
                 return (parse-integer line :start 8 :junk-allowed t))))))
 
+(defun fetch-thread-count ()
+  "OS threads of this process that a fetch client's tokio runtime started:
+the crate names them all \"rulisp-fetch\" (Client::new's thread_name).
+NIL where /proc/self/task is unavailable."
+  (when (probe-file "/proc/self/task/")
+    (loop for d in (uiop:subdirectories "/proc/self/task/")
+          count (equal "rulisp-fetch"
+                       ;; a thread may exit between the listing and the read
+                       (ignore-errors
+                         (with-open-file (s (merge-pathnames "comm" d))
+                           (read-line s nil)))))))
+
 (test fetch.dump-hook-quiesces
   "With requests in flight, the crate's declared :on-dump hook must stop
 every tokio thread and leave every client refusing — no foreign thread may
 survive into a dumped image half-alive."
   (ensure-fetch)
-  (let ((baseline (os-thread-count))
-        (r (fc "MAKE-REQ" *fetch-client* "GET" (url "/drip/300/20")
-               nil nil nil 30000 0)))
-    (fc "REQ-READ" r 1024 200)          ; the transfer is genuinely live
+  (let* ((r (fc "MAKE-REQ" *fetch-client* "GET" (url "/drip/300/20")
+                nil nil nil 30000 0))
+         (alive (progn
+                  (fc "REQ-READ" r 1024 200) ; the transfer is genuinely live
+                  ;; counted with the client's runtime running: the count
+                  ;; below means nothing unless this one sees the threads
+                  (fetch-thread-count))))
     ;; what uiop:dump-image will run, invoked directly
     (rulisp::%run-crate-dump-hooks)
     (is (fc "CLIENT-IS-DOWN" *fetch-client*))
@@ -485,16 +509,19 @@ survive into a dumped image half-alive."
                (rulisp:rust-error () nil)))
     (is (fc "REQ-DONE" r))
     (rulisp:free r)
-    ;; tokio's workers are OS threads, not Lisp threads: count them
-    (let ((now (os-thread-count)))
-      (if (and baseline now)
-          (progn
-            (loop repeat 100 while (> (or (os-thread-count) 0) baseline)
-                  do (sleep 0.05))
-            (is (<= (or (os-thread-count) 0) baseline)
-                "~D OS threads survived the dump hook (baseline ~D)"
-                (os-thread-count) baseline))
-          (pass "no /proc on this host; thread-count assertion skipped")))))
+    ;; tokio's workers are OS threads, not Lisp threads: count them by the
+    ;; name the crate gives them, so that another thread's exit cannot
+    ;; stand in for theirs
+    (if alive
+        (progn
+          (is (plusp alive)
+              "no thread named rulisp-fetch with a client alive: the count is blind")
+          (loop repeat 100 while (plusp (fetch-thread-count))
+                do (sleep 0.05))
+          (is (zerop (fetch-thread-count))
+              "~D of the ~D tokio threads survived the dump hook"
+              (fetch-thread-count) alive))
+        (pass "no /proc on this host; thread-count assertion skipped"))))
 
 (test fetch.dump-restore-refuses
   "The flagship end-to-end: dump an image with a tokio-owning client LIVE —
