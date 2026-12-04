@@ -100,10 +100,10 @@ Quicklisp as above. Notes:
 - Check the repository out with LF endings (the shipped `.gitattributes`
   does this): the manifest fixtures are byte-compared, and a CR inside a
   Lisp format string breaks its line continuations.
-- CI runs `make test-fetch` and `make test-httpd` on Windows without
-  failing the job: the first passes there, four of the second's checks fail
-  ([README §Status](../README.md#status), docs/stability.md §5).
-  `make test-m4` is required of the Windows job (its `full gate` step).
+- CI runs `make test-httpd` on Windows without failing the job: four of
+  its checks fail there ([README §Status](../README.md#status),
+  docs/stability.md §5). `make test-m4` and `make test-fetch` are required
+  of the Windows job (its `full gate` and `fetch suite` steps).
 
 ## Getting rulisp
 

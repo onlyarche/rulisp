@@ -128,6 +128,18 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
 
 ### Changed
 
+- **The fetch suite is required on Windows.** The step `make test-fetch`
+  of the job `SBCL / Windows x86-64 (required)` no longer runs under
+  `continue-on-error`: a failure of the async HTTPS example on Windows
+  now fails the job and, through the release gate, refuses a release.
+  Promoted on 2026-12-04 by the written procedure (docs/stability.md
+  §5), on 36 consecutive green executions on main since the step was
+  added on 2026-09-28, each read from the job's log (`Fail: 0`); the
+  step did not run in 44073331294, where the job stopped earlier at
+  `cargo test`, and never failed itself. README §Status,
+  docs/stability.md §5, docs/installation.md and the registers say so;
+  this replaces what the entry below says of fetch. The HTTP server
+  example's step on Windows stays unrequired.
 - **The documents say what the Windows job shows for the HTTP server
   example.** README §Status, docs/installation.md, docs/stability.md §5
   and the registers called `make test-httpd` "best-effort on Windows".

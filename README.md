@@ -141,10 +141,10 @@ claimed:
 
 Every required job runs the full gate (races, nested callbacks, reload,
 the 10k-op fuzzers, and dump/restore where the host dumps images); SBCL on
-Linux x86-64, aarch64 and macOS, and CCL on Linux, also run the async HTTPS
-example and the HTTP server example (the Windows job runs both without
-failing on them: the HTTPS example passes there, four of the HTTP server
-example's tests fail), and the ECL job
+all four platforms and CCL on Linux also run the async HTTPS example, and
+all of those but Windows the HTTP server example (the Windows job runs
+that one without failing on it: four of its tests fail there), and the
+ECL job
 builds and runs a `program-op` executable. Since 0.8 the hosts have
 tiers (docs/stability.md §5): SBCL gets every feature, CCL gets what
 portable libraries can express, and ECL keeps the core. ECL notes: a C toolchain is required for callbacks (rulisp
