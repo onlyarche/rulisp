@@ -388,13 +388,16 @@ over is 413 whether the length is declared or chunked; the cap itself is
 lingering close: the server sends FIN and discards what the client is still
 sending, so a client that sends the rest of its request after the answer
 ends in end-of-stream (\"gone\"), not in a reset (\"io\"). Here a body
-dripped for 600 ms against a BODY-MS of 300: three bytes follow the 408. A
+dripped for 400 ms against a BODY-MS of 200: three bytes follow the 408. A
 failure means the server closed its socket under the request: the kernel
 answers the next byte with a reset, and a reset discards what a Windows
-client has not yet read of the answer — it is written and never seen."
+client has not yet read of the answer — it is written and never seen.
+The slack is 800 ms, not the suite's second: the drip must end inside the
+server's one-second linger, which starts at the 408, and a probe stalled
+past it reads as the failure does."
   (ensure-httpd)
-  (with-httpd-server (s :body-ms 300)
-    (let* ((id (send s (raw-request "POST" "/d" :body (utf8 "012345")) "drip:100"))
+  (with-httpd-server (s :body-ms 200)
+    (let* ((id (send s (raw-request "POST" "/d" :body (utf8 "01234")) "drip:80"))
            (resp (poll-until id)))
       (is (eql 408 (and resp (response-status resp))))
       (is (closed-within id 2000) "the connection was not over within 2 s of its 408")
@@ -614,9 +617,12 @@ read and released once the request is parked or refused. Without it one
 HTTP/2 connection could hold 200 streams × BODY-CAP (the review measured
 +113 MiB from a single client against a stated bound of 2 MiB). Here ten
 slow HTTP/1.1 bodies against a queue of two: two are read, eight are 503
-after the queue wait, and the gauge never passes two."
+after the queue wait, and the gauge never passes two. Sixteen connections,
+so that all ten are accepted at once: under the default eight the last two
+wait for a permit, which a refused connection holds until its client has
+closed, and their 503s come 600 ms later."
   (ensure-httpd)
-  (with-httpd-server (s :queue 2 :queue-wait-ms 300 :body-ms 5000)
+  (with-httpd-server (s :queue 2 :queue-wait-ms 300 :body-ms 5000 :connections 16)
     (let* ((start (get-internal-real-time))
            (ids (loop for i below 10
                       collect (send s (raw-request "POST" (format nil "/slow/~D" i)

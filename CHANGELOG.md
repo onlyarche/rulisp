@@ -152,9 +152,9 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   job runs both example suites without failing on them, that fetch
   passes there and that four httpd tests fail. In CI each of the two
   steps is followed by one that prints a warning annotation when it
-  failed; no job's result changes. Nothing in the example changed:
-  whether it is fixed on Windows or declared unsupported there is not
-  decided.
+  failed; no job's result changes. Nothing in the example changed in
+  that step; the fix came after it and is the first Fixed entry above
+  (decided on 2026-12-04, not yet run on Windows).
 - **A test the host did not run is reported as a skip, not a pass.**
   Eighteen places in tests/suite answered `(pass "…")` with a reason where
   the host cannot run the test — no image dump on ECL, no /proc, a
