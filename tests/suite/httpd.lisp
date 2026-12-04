@@ -383,6 +383,26 @@ over is 413 whether the length is declared or chunked; the cap itself is
                                      (concatenate '(vector (unsigned-byte 8)) head over tail)))))
         (is (eql 413 (and resp (response-status resp))))))))
 
+(test httpd.early-answer-ends-in-a-clean-close
+  "An answer that comes before the request is all read is followed by a
+lingering close: the server sends FIN and discards what the client is still
+sending, so a client that sends the rest of its request after the answer
+ends in end-of-stream (\"gone\"), not in a reset (\"io\"). Here a body
+dripped for 600 ms against a BODY-MS of 300: three bytes follow the 408. A
+failure means the server closed its socket under the request: the kernel
+answers the next byte with a reset, and a reset discards what a Windows
+client has not yet read of the answer — it is written and never seen."
+  (ensure-httpd)
+  (with-httpd-server (s :body-ms 300)
+    (let* ((id (send s (raw-request "POST" "/d" :body (utf8 "012345")) "drip:100"))
+           (resp (poll-until id)))
+      (is (eql 408 (and resp (response-status resp))))
+      (is (closed-within id 2000) "the connection was not over within 2 s of its 408")
+      (let ((end (kind-of-signal (hc "PROBE-POLL" *probe* id 10))))
+        (is (equal "gone" end) "after its 408 the connection ended in ~S" end))
+      (loop repeat 40 until (= 0 (hc "SERVER-CONNECTIONS" s)) do (sleep 0.05))
+      (is (= 0 (hc "SERVER-CONNECTIONS" s)) "~D connections still counted" (hc "SERVER-CONNECTIONS" s)))))
+
 (test httpd.body-drip-is-408
   "A body that arrives a byte at a time is answered 408 at BODY-MS, so a
 slow sender cannot hold a connection's worth of buffer for long."
@@ -862,7 +882,11 @@ twice."
            (is (string= "usage" (kind-of-signal (hc "TAKE-REQUEST" s))))
            (is (hc "SERVER-STOPPED" s 600000))
            (is (< (ms-since start) 500))
-           (let ((resp (handler-case (poll-until (send s (raw-request "GET" "/x")) 1000)
+           ;; the wait is for Windows, which sends the SYN again after the
+           ;; RST a closed port answers with and reports the refusal only
+           ;; seconds later; elsewhere the refusal is immediate. An open port
+           ;; with nobody pulling would still be NIL at the end of it.
+           (let ((resp (handler-case (poll-until (send s (raw-request "GET" "/x")) 5000)
                          (rulisp:rust-error (e) (err-kind e)))))
              (is (equal "io" resp) "a connection to the closed port gave ~S" resp)))
       (rulisp:free s))))
@@ -1077,7 +1101,8 @@ shows a hello that does not work."
       (loop repeat 100 while (bt:thread-alive-p thread) do (sleep 0.05))
       (is (not (bt:thread-alive-p thread)) "WITH-SERVER did not return within 5 s of its server stopping")
       (ensure-httpd)
-      (is (equal "io" (handler-case (progn (poll-until (hc "PROBE-SEND" *probe* a (raw-request "GET" "/") "once") 1000) :answered)
+      ;; 5 s for Windows' refusal, as in httpd.after-shutdown-answers-immediately
+      (is (equal "io" (handler-case (progn (poll-until (hc "PROBE-SEND" *probe* a (raw-request "GET" "/") "once") 5000) :answered)
                         (rulisp:rust-error (e) (err-kind e))))
           "the port was still open after WITH-SERVER returned"))))
 

@@ -289,8 +289,8 @@ jobs:
         if: steps.fetch_windows.outcome == 'failure'
         run: echo "::warning::fetch suite on Windows failed (best-effort)"
       # the httpd suite on Windows (httpd ships as source — no httpd.dll in
-      # a release): it has failed in every run so far (ROADMAP v0.8.2 item 9),
-      # so it has no streak — one is counted from the logs, not the conclusion
+      # a release): it failed in every run through b041439; ROADMAP v0.8.2
+      # item 14's fix has run on no Windows host. Read the log's `Fail:` line
       - name: httpd suite (best-effort on Windows)
         id: httpd_windows
         continue-on-error: true

@@ -132,6 +132,11 @@ Every request is answered on every path. The client sees:
 | 408 | the body took longer than BODY-MS |
 | 431 | more than 100 request headers |
 
+An answer that comes before the request is all read — 408, 413, 431, a
+503 — is followed by a lingering close: the server sends FIN and
+discards what the client is still sending, for one second at most, so
+the answer is not lost to a connection reset.
+
 A dropped request answers 500 when its handle is freed, not when the GC
 gets to it. `serve` frees every request in `unwind-protect`, so a handler
 that throws out of the loop still answers. A client that left before the

@@ -14,7 +14,9 @@
 //! HEAD-MS), a body size and a body time, a connection cap held as a
 //! semaphore permit per accept, a queue that waits QUEUE-WAIT-MS for a
 //! slot before 503, dead slots pruned, a HANDLER-MS after which an
-//! unanswered request is 504, and a dump hook whose drain is bounded.
+//! unanswered request is 504, a close that lingers one second at most so
+//! an early answer is not lost to a reset, and a dump hook whose drain is
+//! bounded.
 //! What stays unbounded is stated in SECURITY.md.
 
 use std::collections::{HashMap, VecDeque};
@@ -350,6 +352,84 @@ impl hyper::service::Service<HttpRequest<Incoming>> for WithPeer {
     }
 }
 
+/// How long a connection the server has finished with is still read (and
+/// what arrives discarded) before its socket is closed.
+const LINGER: Duration = Duration::from_millis(1000);
+
+/// The connection's socket as hyper sees it. hyper closes by dropping its
+/// IO; this one hands the socket back to the connection task instead, which
+/// closes it with `linger`.
+struct HandBack {
+    io: Option<TcpStream>,
+    back: Option<oneshot::Sender<TcpStream>>,
+}
+
+impl HandBack {
+    fn io(&mut self) -> Pin<&mut TcpStream> {
+        Pin::new(self.io.as_mut().expect("taken only in drop"))
+    }
+}
+
+impl Drop for HandBack {
+    fn drop(&mut self) {
+        if let (Some(io), Some(back)) = (self.io.take(), self.back.take()) {
+            let _ = back.send(io);
+        }
+    }
+}
+
+impl tokio::io::AsyncRead for HandBack {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &mut tokio::io::ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        self.io().poll_read(cx, buf)
+    }
+}
+
+impl tokio::io::AsyncWrite for HandBack {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &[u8],
+    ) -> std::task::Poll<std::io::Result<usize>> {
+        self.io().poll_write(cx, buf)
+    }
+    fn poll_write_vectored(
+        mut self: Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        bufs: &[std::io::IoSlice<'_>],
+    ) -> std::task::Poll<std::io::Result<usize>> {
+        self.io().poll_write_vectored(cx, bufs)
+    }
+    fn is_write_vectored(&self) -> bool {
+        self.io.as_ref().is_some_and(|io| io.is_write_vectored())
+    }
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<std::io::Result<()>> {
+        self.io().poll_flush(cx)
+    }
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<std::io::Result<()>> {
+        self.io().poll_shutdown(cx)
+    }
+}
+
+/// A lingering close: send FIN, then read and discard what the client is
+/// still sending until it closes its side, LINGER at most. hyper answers
+/// early — 408, 413, 431, a 503 before the body is read — and is then done
+/// with the connection; closing a socket that holds unread bytes, or that
+/// receives more afterwards, makes the kernel send RST, and a reset
+/// discards what the client has not yet read of the answer (always on
+/// Windows; a client that stops at a failed write loses it anywhere).
+async fn linger(mut stream: TcpStream) {
+    let _ = stream.shutdown().await;
+    let mut sink = [0u8; 8192];
+    let _ = tokio::time::timeout(LINGER, async {
+        while matches!(stream.read(&mut sink).await, Ok(n) if n > 0) {}
+    })
+    .await;
+}
+
 /// Our own loop instead of `axum::serve`: a timer on every connection and
 /// a permit per connection. The N+1th client waits in the kernel backlog
 /// with no descriptor opened in this process.
@@ -391,8 +471,10 @@ async fn accept_loop(
         svc.connections.fetch_add(1, SeqCst);
         let guard = ConnGuard { svc: svc.clone(), _permit: permit };
         let seen = Arc::new(AtomicBool::new(false));
+        let (back, handed_back) = oneshot::channel();
+        let io = HandBack { io: Some(stream), back: Some(back) };
         let conn = builder
-            .serve_connection(TokioIo::new(stream), WithPeer { app: app.clone(), peer, seen: seen.clone() })
+            .serve_connection(TokioIo::new(io), WithPeer { app: app.clone(), peer, seen: seen.clone() })
             .into_owned();
         let conn = graceful.watch(conn);
         let head_wait = svc.head_wait;
@@ -403,20 +485,29 @@ async fn accept_loop(
             // has no timer of its own: a client that sends nothing, or a
             // prefix of the preface, would hold its permit forever. The
             // first head shares HEAD-MS; after it, hyper's timers rule.
-            let mut conn = std::pin::pin!(conn);
-            tokio::select! {
-                _ = &mut conn => {}
-                _ = tokio::time::sleep(head_wait) => {
-                    if seen.load(SeqCst) {
-                        let _ = conn.await;
+            {
+                let mut conn = std::pin::pin!(conn);
+                tokio::select! {
+                    _ = &mut conn => {}
+                    _ = tokio::time::sleep(head_wait) => {
+                        if seen.load(SeqCst) {
+                            let _ = conn.await;
+                        }
+                        // else: dropped, the connection is over
                     }
-                    // else: dropping the connection closes it
                 }
+            }
+            // hyper is done and has dropped its IO; the permit is held
+            // until the socket is closed
+            if let Ok(stream) = handed_back.await {
+                linger(stream).await;
             }
         });
     }
     drop(listener); // the port closes here
     graceful.shutdown().await; // pulled requests finish; idle connections close
+    // every permit back: each connection's socket is closed, lingering done
+    let _ = sem.acquire_many(svc.max_connections as u32).await;
     *finished.0.lock().unwrap() = true;
     finished.1.notify_all();
 }
@@ -886,31 +977,51 @@ async fn run_probe(addr: String, raw: Vec<u8>, mode: Mode, slot: SharedSlot) {
         Ok(s) => s,
         Err(e) => return finish(&slot, Some(e.to_string())),
     };
-    let written = match &mode {
-        Mode::Drip(every) => {
-            // the head goes at once; what follows it (the body) drips, so
-            // the body timer is what fires, not the head timer
-            let split = find(&raw, b"\r\n\r\n").map(|i| i + 4).unwrap_or(0);
-            let mut r = stream.write_all(&raw[..split]).await;
-            for b in &raw[split..] {
-                if r.is_err() {
-                    break;
+    let (mut rd, mut wr) = stream.split();
+    let write = async {
+        match &mode {
+            Mode::Drip(every) => {
+                // the head goes at once; what follows it (the body) drips, so
+                // the body timer is what fires, not the head timer
+                let split = find(&raw, b"\r\n\r\n").map(|i| i + 4).unwrap_or(0);
+                let mut r = wr.write_all(&raw[..split]).await;
+                for b in &raw[split..] {
+                    if r.is_err() {
+                        break;
+                    }
+                    tokio::time::sleep(*every).await;
+                    r = wr.write_all(&[*b]).await;
                 }
-                tokio::time::sleep(*every).await;
-                r = stream.write_all(&[*b]).await;
+                r
             }
-            r
+            _ => wr.write_all(&raw).await,
         }
-        _ => stream.write_all(&raw).await,
     };
-    // a write that failed (the server answered early and closed — 408,
-    // 413, 431 — then we hit its closed socket) still leaves that answer
-    // to read; the write error is reported only if nothing arrives
-    let write_error = written.err().map(|e| e.to_string());
+    tokio::pin!(write);
+    // read while writing, as a client does: an answer that comes before the
+    // request is all sent (408, 413, 431, 503) is taken when it arrives,
+    // and the rest of the request is still sent after it. A write that
+    // failed (the server closed its socket under the request) is the
+    // connection's error, reported once what did arrive has been returned
+    let mut writing = true;
+    let mut write_error = None;
     let mut chunk = vec![0u8; 16384];
     loop {
-        match stream.read(&mut chunk).await {
-            Ok(0) => return finish(&slot, write_error),
+        let read = tokio::select! {
+            w = &mut write, if writing => {
+                writing = false;
+                write_error = w.err().map(|e| e.to_string());
+                continue;
+            }
+            r = rd.read(&mut chunk) => r,
+        };
+        match read {
+            Ok(0) => {
+                if writing {
+                    write_error = write.await.err().map(|e| e.to_string());
+                }
+                return finish(&slot, write_error);
+            }
             Err(e) => return finish(&slot, Some(write_error.unwrap_or_else(|| e.to_string()))),
             Ok(n) => {
                 let mut s = slot.0.lock().unwrap();
@@ -1049,8 +1160,9 @@ impl Probe {
     }
 
     /// (httpd:probe-send p "127.0.0.1:8080" raw "once"): connect and write
-    /// RAW. MODE "once" reads one complete response and closes; "hold"
-    /// keeps the connection open and reads until the server closes it;
+    /// RAW, reading while it writes. MODE "once" reads one complete
+    /// response and closes; "hold" keeps the connection open, reads until
+    /// the server closes it and still sends what is left of RAW;
     /// "drip:<ms>" writes the head at once, then one body byte every <ms>,
     /// and reads as "hold".
     /// Returns a connection id; nothing blocks here.

@@ -9,6 +9,22 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
 
 ### Fixed
 
+- **httpd: an answer written before the request was all read is no
+  longer followed by a reset.** After a 408, 413, 431 or an early 503
+  hyper dropped the connection while the client was still sending; the
+  kernel reset it, and a reset discards what a Windows client has not
+  yet read — the answer was written and never seen (on Linux the client
+  got a broken pipe and could still read it). The server now ends every
+  connection with a lingering close: FIN, then what the client still
+  sends is discarded until it closes, one second at most, with the
+  connection's permit held meanwhile. `httpd.early-answer-ends-in-a-
+  clean-close` fails without it. This is the cause of two of the four
+  httpd tests that fail on Windows (os error 10053); the suite's probe
+  now reads while it writes, as a client does. The other two gave a
+  connection to a closed port one second to be refused, which Windows
+  takes longer over; they wait five. None of this has run on Windows:
+  the step stays best-effort, and the first CI log is the evidence. The
+  httpd suite is 236 checks (232).
 - **`invalid-argument-function-name` names the function for every
   refusal.** An octet sequence or a `(:vec …)` element refused while it
   was marshalled (`(wordbag:sum "abc")`, `(wordbag:deltas '(:a :b))`)

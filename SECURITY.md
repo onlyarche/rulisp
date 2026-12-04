@@ -160,6 +160,13 @@ It bounds:
   (431 or a close); HTTP/2's 200 streams per connection, 1024 local
   resets, 16 KB frames and 1 MB windows at hyper's defaults
   (`httpd.header-bomb-is-refused`)
+- **how a connection ends** — the server sends FIN, then reads and
+  discards what the client still sends until the client closes, one
+  second at most, with the connection's permit held meanwhile: closing
+  at once under a request still arriving resets the connection, and a
+  reset discards what a Windows client has not yet read of an answer
+  written early — 408, 413, 431, a 503
+  (`httpd.early-answer-ends-in-a-clean-close`)
 - **every wait on a Lisp thread** — 100 ms, whatever was asked for; the
   loop is in Lisp, so Ctrl-C lands within a tick (`httpd.waits-are-capped`)
 
