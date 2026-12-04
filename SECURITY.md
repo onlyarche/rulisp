@@ -65,7 +65,9 @@ It bounds:
   microsecond per unit of fuel (before it, 100,000 fuel of `random_get`
   ran 103 seconds)
 - **memory** — one number for the linear memory, the table and the bytes
-  kept from stdout and stderr together; one memory, one table
+  kept from stdout and stderr together; one memory, one table. A number
+  of 0 is zero bytes, not "no limit": a module that declares one page is
+  refused, and one with a memory of 0 pages runs and can write nothing
 - **waiting** — `poll_oneoff` and sleep answer ENOTSUP at once
 - **the filesystem** — only the directories you preopen, read-only,
   regular files and directories only (a FIFO, a device or a socket is
@@ -74,6 +76,9 @@ It bounds:
 - **descriptors** — 256 open at once, all released when the run ends
 - **the process** — no arguments, environment, stdio or directory is
   inherited; the exit code is a value
+- **the handle** — while a run is in progress, another thread's call on
+  it is refused at once, and `rulisp:free` returns at once: the instance
+  is dropped when the run returns, not under it
 
 It does not bound:
 
@@ -84,6 +89,14 @@ It does not bound:
   resident per live instance (memory, table, captured output) — and the
   number has to admit the module at all: one built by Rust asks for
   1.1 MiB of memory before it runs
+- numbers you set too high: both are taken as given, up to 2^64−1. Fuel
+  there is an unmetered run in all but name, and its host-call budget is
+  as long. A memory limit there leaves wasm32's own ceiling: a guest
+  grew its memory to 65,536 pages and, in another run, its table to
+  about half a billion entries — 4.3 GB resident each time (measured on
+  a 15 GB host) — and the captured output has no cap but the fuel
+- a run in progress: only its fuel and its host-call budget end it.
+  `rulisp:free` from another thread does not stop it
 - one host call in flight: it may touch the whole guest memory, or list a
   directory as large as you made it, before the time budget is checked
 - the module file: reading and validating it is linear in its size, and

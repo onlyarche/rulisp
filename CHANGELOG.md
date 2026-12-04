@@ -87,6 +87,28 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   runtime-check or test row may name a limit in its cell. No crate's
   source changes. The main suite is 747 checks on SBCL and CCL (743)
   and 727 on ECL (723).
+- **Three tests pin what 0.7 probed in the WASI sandbox and left
+  unpinned** (examples/wasm; its source is unchanged — none of the
+  three is a defect). `wasm.wasi-limits-at-u64-max-are-taken-as-given`:
+  fuel and the memory limit at 2^64−1 are neither refused nor clamped;
+  a guest runs as it does under small numbers and `wasi-fuel-left`
+  reads the maximum less what it consumed.
+  `wasm.wasi-memory-limit-zero-admits-no-memory`: a limit of 0 is zero
+  bytes, not "no limit" — a module declaring one page is refused at
+  `make-wasi`, and the new guest tests/wasm-guests/wasi-zero.wat
+  (0 pages, a table of 0 entries) runs, gets −1 from `memory.grow` and
+  `table.grow`, and can write nothing.
+  `wasm.wasi-free-during-a-run-is-deferred`: `rulisp:free` from another
+  thread during `wasi-run` returns T at once, the handle is freed to
+  every later call, and the run goes on to the end of its fuel on a
+  store dropped only when it returns (on Linux the test sees the
+  preopen's descriptor outlive the free; other hosts skip that part).
+  SECURITY.md gains what follows from them: numbers set that high bound
+  nothing but wasm32's ceiling and the host's allocator (measured: a
+  guest's memory and, in another run, its table each reached 4.3 GB
+  resident), 0 is not "unlimited", and a free does not stop a run. The
+  wasm suite is 219 checks (197); the main suite is 773 on SBCL and
+  CCL and 753 on ECL.
 
 ### Changed
 

@@ -887,3 +887,121 @@ and not a user's."
     (wf "WASI-ARG" w "alloc")
     (is (search "unreachable" (trap-message (wf "WASI-RUN" w))))
     (is (search "memory allocation" (ascii (wf "WASI-STDERR" w))))))
+
+;;; ---------------------------------------------------------------------------
+;;; The three behaviours 0.7 probed and did not pin (0.8.2 item 13): the two
+;;; numbers at u64's maximum, a memory number of 0, and a free from another
+;;; thread during a run. Each is pinned as BEHAVIOUR, as measured — a later
+;;; range check or refusal is a knowing change to these tests.
+;;; ---------------------------------------------------------------------------
+
+(test wasm.wasi-limits-at-u64-max-are-taken-as-given
+  "Fuel and the memory number at 2^64-1 are neither refused, clamped nor
+wrapped: the guest runs as under small numbers, the fuel it consumed is
+the same, and what is left is the maximum less that. So the caller who
+passes them has an unmetered run and no memory bound but wasm32's own
+4 GiB (SECURITY.md says so; growing to it is measured, not run here — it
+is 4 GiB resident). A failure means a huge number is now refused or
+changed on the way in — or overflowed somewhere."
+  (let ((u64-max (1- (expt 2 64)))
+        (consumed nil))
+    (with-wasi (w "wasi-hello.wat")
+      (is (= 7 (wf "WASI-RUN" w)))
+      (setf consumed (- 1000000 (wf "WASI-FUEL-LEFT" w))))
+    (is (< 0 consumed))
+    (with-wasi (w "wasi-hello.wat" :fuel u64-max :limit u64-max)
+      (is (= u64-max (wf "WASI-FUEL-LEFT" w)))
+      (is (= 7 (wf "WASI-RUN" w)))
+      (is (= (- u64-max consumed) (wf "WASI-FUEL-LEFT" w)))
+      (is (search "hello from wasi" (ascii (wf "WASI-STDOUT" w)))))
+    ;; the memory number is taken as given too: what 1 MiB refuses loads
+    (with-wasi (w "wasi-bigmem.wat" :fuel u64-max :limit u64-max)
+      (is (= 0 (wf "WASI-RUN" w))))))
+
+(test wasm.wasi-memory-limit-zero-admits-no-memory
+  "A memory number of 0 means zero bytes, not `no limit`: a module that
+declares even one page is refused at make-wasi, and the one shape that
+loads — a memory of 0 pages, a table of 0 entries — gets -1 from
+memory.grow and from table.grow (exit code 3; the same guest exits 0
+under 1 MiB) and can write nothing. It still runs and exits with a
+value. A failure means 0 came to mean unlimited, as it does for fuel in
+make-wasm."
+  (ensure-wasm)
+  (is (search "resource limiter"
+              (trap-message (wf "MAKE-WASI" (wasi-guest "wasi-hello.wat") 1000000 0))))
+  (with-wasi (w "wasi-zero.wat" :limit 0)
+    (is (= 3 (wf "WASI-RUN" w)))
+    (is (= 0 (length (wf "WASI-STDOUT" w))))
+    (is (= 0 (length (wf "WASI-STDERR" w)))))
+  (with-wasi (w "wasi-zero.wat" :limit 1048576)
+    (is (= 0 (wf "WASI-RUN" w)))))
+
+(defun descriptors-open-on (suffix)
+  "How many of this process's descriptors are open on a path that ends in
+SUFFIX, on hosts with /proc; NIL elsewhere."
+  (let ((tag rulisp::*process-tag*))
+    (when (and (probe-file "/proc/self/fd/") (char= #\p (char tag 0)))
+      (parse-integer
+       (uiop:run-program (list "sh" "-c" (format nil "ls -l /proc/~A/fd | grep -c '~A$'"
+                                                 (subseq tag 1) suffix))
+                         :output :string :ignore-error-status t)
+       :junk-allowed t))))
+
+(test wasm.wasi-free-during-a-run-is-deferred
+  "rulisp:free from another thread while wasi-run is in progress returns
+T at once and does not wait for the run; from then on the handle is
+freed to every caller (rulisp:freed-handle-error, no longer `a run is in
+progress`); the run itself goes on to its own end — here its fuel — on
+a store that is dropped only when it returns (seen on Linux: the
+preopened directory's descriptor is still open after the free); a second
+free is NIL. A failure is a free that blocks for as long as the run
+lasts, or a store freed under the interpreter that is running on it."
+  (ensure-wasm)
+  (with-wasi-world (sandbox root)
+    (let* ((w (wf "MAKE-WASI" (wasi-guest "wasi-spin.wat") 100000000 1048576))
+           (held (format nil "rulisp-wasi-~A/sandbox" rulisp::*process-tag*))
+           (result nil) (runner nil) (seen nil) (freed nil)
+           (result-at-free :unset) (after-free nil) (open-before nil)
+           (open-after-free nil) (result-at-count :unset) (second-free :unset))
+      (unwind-protect
+           (progn
+             (wf "WASI-PREOPEN" w (host-dir sandbox) "/")
+             (setf open-before (descriptors-open-on held)
+                   runner (bt:make-thread
+                           (lambda () (setf result (trap-message (wf "WASI-RUN" w))))
+                           :name "wasi-free-runner"))
+             (loop repeat 2000 until seen
+                   do (sleep 0.005)
+                      (setf seen (trap-message (wf "WASI-FUEL-LEFT" w))))
+             (setf freed (rulisp:free w)
+                   result-at-free result
+                   after-free (handler-case (wf "WASI-FUEL-LEFT" w)
+                                (rulisp:freed-handle-error () :freed)
+                                (rulisp:rust-error (e) (rulisp:rust-error-message e)))
+                   open-after-free (descriptors-open-on held)
+                   result-at-count result))
+        (when runner (bt:join-thread runner))
+        (setf second-free (rulisp:free w)))
+      (is (search "a run is in progress" seen)
+          "the run was not in progress when the handle was freed: ~S" seen)
+      (is (eq t freed))
+      (is (null result-at-free)
+          "free returned only after the run had ended: ~S" result-at-free)
+      (is (eq :freed after-free)
+          "a call after the free was not refused as freed: ~S" after-free)
+      (cond ((null open-before)
+             (fiveam:skip "no /proc on this host; that the store outlives the free is asserted on Linux"))
+            (result-at-count
+             (fiveam:skip "the run ended before its descriptors could be counted"))
+            (t
+             (is (= 1 open-before))
+             (is (= 1 open-after-free)
+                 "the store was dropped under the run: ~D descriptor(s) on the preopen after the free"
+                 open-after-free)
+             ;; the run's end releases it, as for every run
+             (is (= 0 (descriptors-open-on held)))))
+      (is (search "all fuel consumed" result)
+          "the run did not go on to the end of its fuel: ~S" result)
+      (is (eq :freed (handler-case (wf "WASI-FUEL-LEFT" w)
+                       (rulisp:freed-handle-error () :freed))))
+      (is (eq nil second-free)))))
