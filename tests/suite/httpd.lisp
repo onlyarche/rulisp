@@ -261,7 +261,7 @@ that was not there before, or Rust threads that outlive the server."
              (dotimes (i 20)
                (let ((id (send s (raw-request "GET" (format nil "/t/~D" i)))))
                  (is (equal (format nil "/t/~D" i) (text (response-body (poll-until id))))))))
-           (is (= lisp-before (length (bt:all-threads))))
+           (is (= lisp-before (loop repeat 100 for n = (length (bt:all-threads)) until (= n lisp-before) do (sleep 0.01) finally (return n))))
            (when os-before
              ;; join-thread returns before the OS thread is gone from /proc
              (loop repeat 100 until (= (+ os-before 1) (or (os-thread-count) 0)) do (sleep 0.01))
