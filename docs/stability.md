@@ -123,7 +123,7 @@ today; the tiers decide what a *new* feature must reach.
 - **SBCL is tier 1.** Every feature works on it on all four platforms; the
   fetch suite is required on all four (on Windows since 2026-12-04), the
   httpd suite on Linux x86-64, aarch64 and macOS; Windows runs httpd
-  unrequired, and four of its tests fail there (README §Status). Design decisions and measurements are made on SBCL.
+  unrequired: it passes there since CI run 47290069840 (228 checks), and its green streak is counted from that run (README §Status). Design decisions and measurements are made on SBCL.
 - **CCL is tier 2.** A feature reaches CCL when it can be written with
   the portable libraries rulisp already depends on (CFFI,
   bordeaux-threads, trivial-garbage, UIOP) and standard Common Lisp. A

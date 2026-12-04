@@ -289,8 +289,8 @@ jobs:
       - name: fetch suite (async HTTPS example)
         run: make test-fetch
       # the httpd suite on Windows (httpd ships as source — no httpd.dll in
-      # a release): it failed in every run through b041439; ROADMAP v0.8.2
-      # item 14's fix has run on no Windows host. Read the log's `Fail:` line
+      # a release): green since run 47290069840 (37af8cf, 228 checks; ROADMAP
+      # v0.8.2 item 14). Its streak is counted from it, by the log's `Fail:`
       - name: httpd suite (best-effort on Windows)
         id: httpd_windows
         continue-on-error: true

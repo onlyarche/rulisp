@@ -22,9 +22,10 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   httpd tests that fail on Windows (os error 10053); the suite's probe
   now reads while it writes, as a client does. The other two gave a
   connection to a closed port one second to be refused, which Windows
-  takes longer over; they wait five. None of this has run on Windows:
-  the step stays best-effort, and the first CI log is the evidence. The
-  httpd suite is 236 checks (232).
+  takes longer over; they wait five. On Windows the suite passed for
+  the first time in CI run 47290069840 (2026-12-04: 228 checks there,
+  `Fail: 0`); the step stays best-effort, and its green streak is
+  counted from that run. The httpd suite is 236 checks (232).
 - **`invalid-argument-function-name` names the function for every
   refusal.** An octet sequence or a `(:vec …)` element refused while it
   was marshalled (`(wordbag:sum "abc")`, `(wordbag:deltas '(:a :b))`)
@@ -154,7 +155,8 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   steps is followed by one that prints a warning annotation when it
   failed; no job's result changes. Nothing in the example changed in
   that step; the fix came after it and is the first Fixed entry above
-  (decided on 2026-12-04, not yet run on Windows).
+  (decided on 2026-12-04; the suite passes on Windows since run
+  47290069840, and the pages say that now).
 - **A test the host did not run is reported as a skip, not a pass.**
   Eighteen places in tests/suite answered `(pass "…")` with a reason where
   the host cannot run the test — no image dump on ECL, no /proc, a
