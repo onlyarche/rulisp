@@ -1,0 +1,27 @@
+name: advisories
+
+# tools/check-advisories.sh once a week against main's Cargo.lock, which
+# the next release's assets are built from (SECURITY.md, "Supported
+# versions"); docs/releasing.md step 4 runs the same script before each
+# tag. A red run here holds up nothing: the release job's gate,
+# tools/required-ci-green.sh, reads only ci.yml's runs. GitHub disables a
+# public repository's scheduled workflows after 60 days without
+# repository activity ("Events that trigger workflows", `schedule`), and
+# a failed scheduled run notifies whoever last changed the cron line; the
+# step before each tag needs neither.
+
+on:
+  schedule:
+    - cron: '23 5 * * 1'   # Mondays 05:23 UTC, off the top of the hour
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  osv:
+    name: known advisories in Cargo.lock (osv.dev)
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - run: sh tools/check-advisories.sh

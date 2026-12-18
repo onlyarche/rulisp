@@ -164,6 +164,26 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   resident), 0 is not "unlimited", and a free does not stop a run. The
   wasm suite is 219 checks (197); the main suite is 773 on SBCL and
   CCL and 753 on ECL.
+- **A check for known advisories in what the release assets are built
+  from.** tools/check-advisories.sh sends the name and version of each
+  crates.io package in Cargo.lock to osv.dev, which carries both
+  RustSec's and GitHub's advisory databases — neither alone has every
+  record — and either prints
+  `no known advisories: N packages checked (osv.dev)` or lists each
+  record as crate, version, id and summary and exits 1. Any record in
+  any package of the lockfile counts; there is no allow-list.
+  docs/releasing.md step 4 runs it before the push and says what a hit
+  means: it is fixed in that release, by a targeted `cargo update -p`
+  or in the example's manifest. .github/workflows/advisories.yml runs
+  it every Monday and on demand; a red run there holds up no release,
+  as the release job's gate reads only ci.yml's runs. SECURITY.md's
+  "Supported versions" states the policy: the assets are builds of the
+  examples from the tag's Cargo.lock, the crates on crates.io contain
+  none of the third-party code compiled into the assets, an advisory in
+  an asset is fixed in the next release, and a tag's assets are never
+  rebuilt to change their dependencies. On 2026-12-18 the script finds
+  no record against Cargo.lock's 236 packages, and 26 records on 11
+  packages in v0.8.1's.
 
 ### Changed
 

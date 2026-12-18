@@ -39,9 +39,19 @@ worked; each has a check, so a slip is caught before the next step.
    regenerate it in the same commit, and `make compat` passes an
    addition by design — after that every gate is green and the patch
    has grown a surface.
-4. **Gates.** Push and wait for every required CI job plus `MSRV` and
-   `cargo tests` to be green. Never tag on a red run — and the release
-   job checks: before it attaches a single asset,
+4. **Gates.** Before the push, `sh tools/check-advisories.sh` asks
+   osv.dev about each crates.io package in `Cargo.lock`, the lockfile
+   the release assets are built from, and must print
+   `no known advisories`; otherwise it lists every hit. A hit is fixed
+   in this release: a targeted `cargo update -p <crate>`, or the
+   example's `Cargo.toml` when the fixed version is outside the range
+   it asks for; then run the suites of the examples that compile the
+   crate. A tag's assets are never rebuilt to change their
+   dependencies (SECURITY.md, "Supported versions"). The same script
+   runs every week in `.github/workflows/advisories.yml`, whose runs
+   hold up nothing. Then push and wait for every required CI job plus
+   `MSRV` and `cargo tests` to be green. Never tag on a red run — and
+   the release job checks: before it attaches a single asset,
    `tools/required-ci-green.sh` looks up the tagged commit's CI run and
    refuses, naming the job, unless every `(required)` job, `MSRV` and
    `cargo tests` (the Rust API gate, the manifest golden, trybuild, the

@@ -288,3 +288,18 @@ It does not bound:
 ## Supported versions
 
 The latest release only, while the project is pre-1.0 (docs/stability.md §4 states the supported versions; §3 the deprecation policy).
+
+The libraries attached to each GitHub Release, its assets, are builds of
+four of the examples (wordbag, rx, wasm, fetch) from the tag's
+`Cargo.lock`. The three crates on crates.io contain none of the
+third-party code compiled into those assets: their own dependencies are
+proc-macro2, quote, syn and unicode-ident, which run inside the compiler
+with the macros. So nothing on crates.io is yanked for an advisory in an
+asset; it is fixed in the next release. `tools/check-advisories.sh`
+looks for one before each tag (docs/releasing.md step 4) and every week
+in a scheduled workflow. A tag's assets are rebuilt only to replace a
+missing or lost one, from the same `Cargo.lock`: never to change their
+dependencies. The wasm assets of 0.4.0 to 0.8.1 carry wasmi 0.50.0
+(CVE-2025-66627), and their fetch assets carry advisories in rustls,
+rustls-webpki, webpki-roots and h2 (CHANGELOG, 0.8.2): use 0.8.2's or a
+later release's, or build from source.
