@@ -25,16 +25,15 @@ ones that need no maintainer decision. They are of four kinds: a test
 that does not reach what its name says, or a behaviour no test reads;
 a failing step CI reports as green; a release gate that trusts one API
 call; workflows whose actions and network fetches float. Docstrings,
-comments, tests, tools, CI and documents change; no export, no public
-Rust item, no manifest key. One example's code changes: item 14, decided
-on 2026-12-04, gives examples/httpd's server a lingering close. Items 13
-to 15 are the exception to the heading: each stood under "Not in this
-patch" until the maintainer decided it on 2026-12-04 — 13 the WASI pins,
-14 the Windows httpd fix, 15 the Windows fetch step required — and was
-added to this patch. Item 16, a docstring and a page, the maintainer
-asked for on 2026-12-18; item 17, decided the same day, moves the
-release assets' dependencies past their known advisories, so Cargo.lock,
-examples/wasm's wasmi requirement and one docstring change. The cycle is
+comments, tests, tools, CI and documents change, and five Cargo.toml
+files gain a `[lints.clippy]` table (item 20); no export, no public
+Rust item, no manifest key. Two examples' code changes: examples/httpd's
+server gets a lingering close (item 14), and examples/wasm moves to
+wasmi 0.51 while Cargo.lock moves the release assets' dependencies past
+their known advisories (item 17). Items 13 to 24 are the exception to
+the heading: each was decided by the maintainer and added to this patch
+— 13 to 15 on 2026-12-04 (the WASI pins, the Windows httpd fix, the
+Windows fetch step required), 16 to 24 on 2026-12-18. The cycle is
 open (opened by 2b7e163 on 2026-11-24 under 1.0's name; re-labelled
 0.8.2 on 2026-12-03, when the maintainer said 1.0 has no plan and no
 date): its gates compare against v0.8.1 throughout — the Makefile's
@@ -79,15 +78,23 @@ for what the review finds.
 23. ✅ **The design plans lose this machine's paths, and their off-tree commands are marked** (decided by the maintainer on 2026-12-18: tidied in this patch, in place, with every line keeping its number). Tidying, not a privacy fix: the user name in the paths is in LICENSE and lisp/rulisp.asd and is the author and committer name of every commit (164 before this one), and the tags v0.5.0 to v0.8.1 (one to four plans each) and the 0.8.0 archive Ultralisp still serves (onlyarche-rulisp-20261112173124.tgz, read for the decision the same day) keep the old lines; what the edit buys is paths and commands that mean the same in any checkout. Four lines, the file lists at docs/design/v05-plan.md:91, v06-plan.md:121, v07-plan.md:120 and v08-plan.md:167, gave 25 paths as absolute paths into the maintainer's checkout; one `sed` dropped that prefix, and each of the 17 distinct paths it left, a `:N` taken off, is a file at HEAD (`git cat-file -e`). v07-plan.md:5's `(scratchpad/panel7/, tree untouched)` now adds that the scratch directory was not kept (no panel7 directory under the home directory or /tmp, searched eight and seven levels deep). v08-plan.md:124 and :169, the two places that give `sbcl --non-interactive --load panel8/propose-user/dir-probe.lisp`, now say in place that it does not run from a checkout — `panel8/` is the working directory v08-plan.md:3 describes, beside the repository, not in it — and that the test `v08.load-crate-on-a-directory-is-refused` in tests/suite/v08.lisp replaced the probe; the probe, still in that directory on this machine, loads rulisp and calls `load-crate` on both spellings of examples/rx/, as the test does. Every edit is inside a line: `wc -l` stays 93, 124, 124 and 192, and `git diff --numstat` gives 1/1, 1/1, 2/2 and 3/3 for the four plans; each file:line citation into them — 17 distinct, from the plans and the v0.8.1 section, plus that section's continuation `:97` — shows the same text as before, compared against copies saved first, and the new v08-plan.md:3 is the note that names `../rulisp-panel8/`. docs/claims.md's already shortened `/home/…` stays; the plans have no section in the register, so no row changes (599 rows). Acceptance: `git grep -n '/home/[a]rche' -- .` prints nothing (the bracket keeps this line from matching itself); the line counts and numstat above; `make check-versions check-1.0` passes; the patch rule holds (S). **Done.**
 24. ✅ **`async fn` exports: what they do today, written down** (found on 2026-12-18 by the sweep for 0.9.0's feature candidates; the maintainer decided the same day to say it in 0.8.2 and to refuse it at compile time in 0.9.0, since a crate that compiled and stops compiling is a Rust API change under docs/stability.md §1). `#[rulisp::export]` reads neither `sig.asyncness` nor `sig.unsafety`; the shim binds the call's value (`let __v = #call;`, crates/rulisp-macros/src/lib.rs:761) and a `()` result's writer is `let _ = __v;` (:655), so an `async fn` with a `()` result compiles without a warning and each call drops its future unpolled. Checked with a scratch crate outside the tree on SBCL 2.6.11: `bump_async`, an `async fn` that increments a counter, loaded (`#<CRATE "asyncprobe" gen 1 abi 1 :: 3 fns, 0 handles, package ASYNCPROBE>`), its call returned NIL and the counter stayed 0, while the same body as a plain fn made it 1; `async fn answer() -> i64` failed to build with E0308 `expected i64, found future` at the attribute. docs/quickstart.md §5's patterns for what the vocabulary lacks gain an `async fn` bullet (do the work inside a plain export, or keep a runtime in a handle as examples/fetch does) and docs/claims.md a row (:281, 600 rows); the rows below it moved by one, so items 21 and 22's :298, :301, :407, :410 and :424 were re-anchored. Acceptance: `git grep -n 'async fn' docs/quickstart.md` prints the bullet; `make check-versions check-1.0` passes (S). **Done.**
 
-Not in this patch. What waits on a maintainer decision:
-checksums for the
-release blobs; and Miri. rustfmt is not adopted in 0.8.2: a first
-pass reformats 10 files in 87 hunks (+451/-188) and would move about
-99 register rows that nothing checks; it is revisited in a version
-that re-anchors the registers anyway, crates/ first (17 hunks). What belongs to a
-1.0 freeze, unscheduled: the text of the 1.x contract, re-measuring
-docs/design/v10-plan.md on the tree and toolchain of that day, and the
-Quicklisp submission.
+Not in this patch, decided on 2026-12-18 and recorded here. Miri is
+not planned: the Rust tests it could run (the six Inbox tests) execute
+none of the 41 unsafe blocks in crates/, and the lengths, layouts and
+frees those blocks trust are decided on the Lisp side, which Miri
+cannot run; it is re-proposed with a concrete UB hypothesis and the
+Rust-only test that would show it. rustfmt is not adopted: a first pass
+reformats 10 files in 87 hunks (+451/-188) and would move about 99
+register rows that nothing checks; it is revisited in a version that
+re-anchors the registers anyway, crates/ first (17 hunks). Filing the
+ECL bug upstream is the maintainer's, in their own words (item 22).
+Left for 0.9.0, the cycle after this one (0.8.2 ships first, features
+follow): refusing `async fn` exports at compile time (item 24), and the
+feature candidates gathered the same day. Still waiting on a maintainer
+decision: checksums for the release blobs, and protection rules for
+main and the `v*` tags. What belongs to a 1.0 freeze, unscheduled: the
+text of the 1.x contract, re-measuring docs/design/v10-plan.md on the
+tree and toolchain of that day, and the Quicklisp submission.
 
 ## v0.8.1 — the documents and the examples, tidied
 

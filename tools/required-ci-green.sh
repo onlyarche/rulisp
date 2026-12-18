@@ -5,8 +5,8 @@
 # REQUIRED CI job, and docs/releasing.md step 4 says never to tag on a red
 # run. This makes both checkable: exit 0 iff the latest ci.yml run for SHA
 # has every job whose name ends in "(required)", plus the MSRV job and the
-# "cargo tests" job (the Rust API gate, the manifest golden, trybuild and
-# the signal audit run there), concluded "success". No run, a run still in progress, or a missing job
+# "cargo tests" job (the Rust API gate, the manifest golden, trybuild, the
+# signal audit and clippy run there), concluded "success". No run, a run still in progress, or a missing job
 # is a refusal — the tag comes after the wait, not before it. blobs.yml's
 # release job runs this before it attaches a single asset.
 #

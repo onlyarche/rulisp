@@ -55,7 +55,7 @@ worked; each has a check, so a slip is caught before the next step.
    `tools/required-ci-green.sh` looks up the tagged commit's CI run and
    refuses, naming the job, unless every `(required)` job, `MSRV` and
    `cargo tests` (the Rust API gate, the manifest golden, trybuild, the
-   signal audit) concluded success (no run, or a run still
+   signal audit, clippy) concluded success (no run, or a run still
    in progress, refuses too). The `skip-ci-gate` dispatch input is the
    documented override; it prints a warning in the release log.
    **Rehearse the release workflow on this commit before step 5** —
@@ -136,8 +136,11 @@ worked; each has a check, so a slip is caught before the next step.
    commit, one that settles what the newer clippy reports, in the code
    or as an allow with its reason in the manifest's `[lints.clippy]`.
    A lockfile update whose crates need a newer rustc fails the step
-   until the pin moves. ROADMAP's section for the next cycle says the
-   cycle is open.
+   until the pin moves. The runner images are named, not `-latest`, in
+   ci.yml and blobs.yml: a label moves only by a commit that also
+   updates README's support table, when GitHub retires an image or a
+   cycle chooses a newer one. ROADMAP's section for the next cycle says
+   the cycle is open.
 
 **Yanking.** A release found unsound is yanked from crates.io
 (`cargo yank --vers X.Y.Z -p <crate>`, all three crates) and the GitHub
