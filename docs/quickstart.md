@@ -188,6 +188,13 @@ for what it does not have:
   above) or a handle wrapping the collection with accessor methods.
 - **`&mut self`** — never: use interior mutability (`Mutex`, atomics);
   concurrent calls on one handle are part of the thread contract.
+- **`async fn`** — not an export, and not yet refused: with a `()`
+  result `#[rulisp::export]` compiles and loads, and a call returns NIL
+  without running the body (the future is dropped, never polled); with
+  any other result the build fails with rustc's `expected …, found
+  future`. Do the async work inside a plain export (block on it there),
+  or keep a runtime in a handle as `examples/fetch` does. A compile-time
+  refusal is planned for 0.9.0.
 
 When NOT to use rulisp: if you need crash isolation (a misbehaving native
 library must not be able to take the Lisp image down), run the Rust side

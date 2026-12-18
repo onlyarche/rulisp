@@ -358,6 +358,13 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   those paths is in LICENSE, lisp/rulisp.asd and every commit, and the
   tags v0.5.0 to v0.8.1 and the 0.8.0 archive Ultralisp serves keep the
   old lines (decided on 2026-12-18).
+- **The quickstart says that an `async fn` is not an export.**
+  `#[rulisp::export]` does not refuse one yet: with a `()` result it
+  compiles and loads without a warning, and a call returns NIL without
+  running the body, because the future is dropped unpolled; any other
+  result fails to build with rustc's `expected …, found future`. Checked
+  on 2026-12-18 with a scratch crate on SBCL 2.6.11. Refusing it at
+  compile time changes what compiles, so that waits for 0.9.0.
 
 ## 0.8.1 — 2026-11-24
 
