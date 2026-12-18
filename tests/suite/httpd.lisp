@@ -1399,3 +1399,27 @@ test was written."
       (is (search "HTTPD-RESTORE-OK" out)))
     (uiop:delete-file-if-exists exe)
     (uiop:delete-file-if-exists script)))
+
+(test httpd.lingering-close-holds-its-permit
+  "A connection in its lingering close keeps its permit: it is counted in
+SERVER-CONNECTIONS (so against MAX-CONNECTIONS), and SERVER-STOPPED stays
+NIL until its socket is closed — a second after the answer at most, with
+the client still sending. Here a body dripped for 3.2 s against a BODY-MS
+of 200. A failure of the count means the permit went before the linger,
+and the cap no longer covers every open socket; of the first stopped, a
+server that counts as stopped with a socket still open; of the second, a
+linger that waits for the client instead of one second."
+  (ensure-httpd)
+  (with-httpd-server (s :body-ms 200)
+    (let* ((id (send s (raw-request "POST" "/d"
+                                    :body (utf8 (make-string 40 :initial-element #\x)))
+                     "drip:80"))
+           (resp (poll-until id)))
+      (is (eql 408 (and resp (response-status resp))))
+      (sleep 0.1)
+      (is (= 1 (hc "SERVER-CONNECTIONS" s)) "the lingering connection was not counted")
+      (hc "SERVER-STOP" s)
+      (is (not (hc "SERVER-STOPPED" s 100)) "stopped with a connection still lingering")
+      (is (loop repeat 20 thereis (hc "SERVER-STOPPED" s 100))
+          "not stopped within 2 s of the stop: the linger outlasted its second")
+      (is (= 0 (hc "SERVER-CONNECTIONS" s))))))

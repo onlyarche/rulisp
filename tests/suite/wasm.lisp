@@ -923,16 +923,14 @@ number is now refused or changed on the way in — or overflowed somewhere."
 declares even one page is refused at make-wasi, and the one shape that
 loads — a memory of 0 pages, a table of 0 entries — gets -1 from
 memory.grow and from table.grow (exit code 3; the same guest exits 0
-under 1 MiB) and can write nothing. It still runs and exits with a
-value. A failure means 0 came to mean unlimited, as it does for fuel in
-make-wasm."
+under 1 MiB). It still runs and exits with a value; that it can write
+nothing is wasm.wasi-memory-limit-zero-writes-nothing. A failure means 0
+came to mean unlimited, as it does for fuel in make-wasm."
   (ensure-wasm)
   (is (search "resource limiter"
               (trap-message (wf "MAKE-WASI" (wasi-guest "wasi-hello.wat") 1000000 0))))
   (with-wasi (w "wasi-zero.wat" :limit 0)
-    (is (= 3 (wf "WASI-RUN" w)))
-    (is (= 0 (length (wf "WASI-STDOUT" w))))
-    (is (= 0 (length (wf "WASI-STDERR" w)))))
+    (is (= 3 (wf "WASI-RUN" w))))
   (with-wasi (w "wasi-zero.wat" :limit 1048576)
     (is (= 0 (wf "WASI-RUN" w)))))
 
@@ -1005,3 +1003,17 @@ lasts, or a store freed under the interpreter that is running on it."
       (is (eq :freed (handler-case (wf "WASI-FUEL-LEFT" w)
                        (rulisp:freed-handle-error () :freed))))
       (is (eq nil second-free)))))
+
+(test wasm.wasi-memory-limit-zero-writes-nothing
+  "Under a memory number of 0 a guest can write nothing: its memory stays
+at 0 pages, so fd_write's iovec lies outside it, and wasi-common traps on
+the out-of-bounds pointer — the run ends in a wasm:wasm-error with both
+streams empty. The same guest under 1 MiB grows a page and writes its
+three bytes. A failure means a limit of 0 let a guest write."
+  (with-wasi (w "wasi-zero-write.wat" :limit 0)
+    (is (search "Pointer out of bounds" (trap-message (wf "WASI-RUN" w))))
+    (is (= 0 (length (wf "WASI-STDOUT" w))))
+    (is (= 0 (length (wf "WASI-STDERR" w)))))
+  (with-wasi (w "wasi-zero-write.wat" :limit 1048576)
+    (is (= 0 (wf "WASI-RUN" w)))
+    (is (string= (format nil "hi~%") (ascii (wf "WASI-STDOUT" w))))))

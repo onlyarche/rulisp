@@ -1098,8 +1098,8 @@ impl ProbeInner {
     /// its sockets, but this runtime may not have read them yet: connections
     /// still open get up to 250 ms to reach their end first.
     fn quiesce(&self, grace: Duration) {
-        let settle = Instant::now() + grace.min(Duration::from_millis(250));
-        while Instant::now() < settle
+        let started = Instant::now();
+        while started.elapsed() < grace.min(Duration::from_millis(250))
             && self.conns.lock().unwrap().values().any(|(slot, _)| !slot.0.lock().unwrap().closed)
         {
             std::thread::sleep(Duration::from_millis(5));
@@ -1110,7 +1110,7 @@ impl ProbeInner {
             slot.1.notify_all();
         }
         if let Some(rt) = self.rt.lock().unwrap().take() {
-            rt.shutdown_timeout(grace);
+            rt.shutdown_timeout(grace.saturating_sub(started.elapsed()));
         }
     }
 }

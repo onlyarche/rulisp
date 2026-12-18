@@ -14,7 +14,7 @@
 # prints "no known advisories: N packages checked (osv.dev)" and exits 0.
 # Exits 2 when it could not ask or the answer is not whole: no crates.io
 # package in the file, osv.dev unreachable after three tries, an answer
-# short of the queries or cut into pages.
+# short of the queries or cut into pages (the records it got listed first).
 #
 # The rule is any record against any package in the lockfile, with no
 # allow-list. Whether an advisory reaches an asset — the target, the
@@ -61,10 +61,12 @@ jq -e --argjson n "$N" '.results | length == $n' "$TMP/answer" > /dev/null \
 jq -r --rawfile p "$TMP/pkgs" '($p | split("\n")) as $pk
     | .results | to_entries[] | select((.value.vulns // []) | length > 0) | $pk[.key]' \
     "$TMP/answer" > "$TMP/hits"
+# osv.dev may page an answer, and a query past its time limit can come
+# back with a page token and no record yet: not a whole answer, whether
+# or not records came with it
+paged=$(jq 'any(.results[]; has("next_page_token"))' "$TMP/answer")
 if [ ! -s "$TMP/hits" ]; then
-    # osv.dev may page an answer, and a query past its time limit can
-    # come back with a page token and no record yet: not a whole answer
-    jq -e 'all(.results[]; has("next_page_token") | not)' "$TMP/answer" > /dev/null \
+    [ "$paged" = false ] \
         || { echo "check-advisories.sh: osv.dev's answer came in pages; ask again" >&2; exit 2; }
     echo "no known advisories: $N packages checked (osv.dev)"
     exit 0
@@ -75,7 +77,10 @@ while read -r name ver; do
     ask query "$TMP/one" "$TMP/records"
     jq -r --arg nv "$name $ver" \
         '(.vulns // [])[] | "\($nv) \(.id) \(.summary // "-" | gsub("\\s+"; " "))"' "$TMP/records"
+    jq -e 'has("next_page_token") | not' "$TMP/records" > /dev/null || paged=true
 done < "$TMP/hits"
+[ "$paged" = false ] \
+    || { echo "check-advisories.sh: osv.dev's answer came in pages; the list above may be short; ask again" >&2; exit 2; }
 records=$(jq '[.results[].vulns // [] | length] | add' "$TMP/answer")
 echo "check-advisories.sh: $records records on $(wc -l < "$TMP/hits" | tr -d ' ') of $N packages" >&2
 exit 1

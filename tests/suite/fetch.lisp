@@ -656,3 +656,18 @@ nothing else to notice."
                (rulisp:free r))))
       (fc "CLIENT-SHUTDOWN" c 200)
       (rulisp:free c))))
+
+(test fetch.refused-body-names-the-function
+  "A request body that is not an octet sequence is refused while the
+arguments are marshalled, before any request is made, and the condition
+names the Lisp function called. BODY is an (:option :bytes) parameter,
+whose wrapper hands the name on to the octet marshalling; a failure means
+that path lost it (NIL, as for every such refusal before 0.8.2)."
+  (ensure-fetch)
+  (let ((c (handler-case (fc "MAKE-REQ" *fetch-client* "GET" (url "/bytes/1")
+                             nil "a string body" nil 10000 0)
+             (rulisp:invalid-argument (e) e))))
+    (is (typep c 'rulisp:invalid-argument))
+    (is (equal "fetch:make-req"
+               (and (typep c 'rulisp:invalid-argument)
+                    (rulisp:invalid-argument-function-name c))))))

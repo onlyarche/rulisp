@@ -71,15 +71,21 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   class and docs/usage.md say it is the Lisp function called. The two
   signals in lisp/src/ffi.lisp carry the name now, and
   `v08.condition-readers` reads it on both paths. The main suite is 751
-  checks on SBCL and CCL (747) and 731 on ECL (727).
+  checks on SBCL and CCL (747) and 731 on ECL (727). An optional octet
+  parameter, `(:option :bytes)`, hands the name on in a wrapper of its
+  own, and `fetch.refused-body-names-the-function` reads it there: a
+  string given as fetch's request body is refused while it is
+  marshalled, before any request is made, and the condition names
+  "fetch:make-req". The fetch suite is 136 checks (134).
 - **The httpd suite's dump test no longer loses a race with its own
   probe.** The dump hook stops the servers, then the probes; a probe
   aborted its connections at once, so the 503 a server had just written
   to a parked client was sometimes unread and `httpd.dump-hook-quiesces`
   failed with "gone: connection closed" (1 run in 7 here, 1 in 6 under
   CPU load). A probe's connections now get up to 250 ms to reach their
-  end before the abort. The probe is the suite's client; no server
-  behaviour changes.
+  end before the abort, out of the shutdown's grace, which still bounds
+  the whole (`probe-shutdown`'s GRACE-MS, the dump hook's 2 s). The
+  probe is the suite's client; no server behaviour changes.
 - **`make dist-dryrun` finds an sbcl outside /usr/bin.** Its stripped
   PATH (`/bin:/usr/bin`, to keep cargo out of reach) also hid an SBCL
   installed under /usr/local; the target resolves `$(SBCL)` before it
@@ -168,14 +174,39 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   "unlimited"; and a free does not stop a run. The wasm suite is 219
   checks (197); the main suite is 773 on SBCL and CCL (751) and 753 on
   ECL (731).
+- **A test shows that a guest under a memory limit of 0 can write
+  nothing.** `wasm.wasi-memory-limit-zero-admits-no-memory` asserted
+  that wasi-zero.wat leaves stdout and stderr empty, which could not
+  fail: that guest never writes. The two checks are dropped, and
+  `wasm.wasi-memory-limit-zero-writes-nothing` runs a new guest,
+  tests/wasm-guests/wasi-zero-write.wat, which grows its memory by a
+  page if it can and then writes three bytes with `fd_write`. Under a
+  limit of 0 the grow fails, the iovec lies outside a memory of 0
+  pages, and the run ends in a `wasm:wasm-error` ("Pointer out of
+  bounds") with both streams empty; under 1 MiB the bytes are written.
+  The wasm suite is 222 checks (219); the main suite is 776 on SBCL and
+  CCL (773) and 756 on ECL (753).
+- **A test reads what the lingering close holds.** The lingering close
+  (the first Fixed entry) keeps the connection's permit, and the server
+  takes every permit back before it counts as stopped; no test read
+  either (`httpd.early-answer-ends-in-a-clean-close` waits for the count
+  to reach 0 after the client has closed, which holds either way), nor
+  the one second. `httpd.lingering-close-holds-its-permit` drips a body
+  for 3.2 s against a BODY-MS of 200: after the 408 the connection is
+  still counted, `server-stopped` is NIL after `server-stop`, and it
+  turns T within two seconds while the client is still sending.
+  SECURITY.md's "how a connection ends" names it. The httpd suite is
+  241 checks (236).
 - **A check for known advisories in what the release assets are built
   from.** tools/check-advisories.sh sends the name and version of each
   crates.io package in Cargo.lock to osv.dev, which carries both
   RustSec's and GitHub's advisory databases — neither alone has every
   record — and either prints
   `no known advisories: N packages checked (osv.dev)` or lists each
-  record as crate, version, id and summary and exits 1. Any record in
-  any package of the lockfile counts; there is no allow-list.
+  record as crate, version, id and summary and exits 1; an answer that
+  is not whole (none after three tries, short of the queries, or cut
+  into pages) is exit 2. Any record in any package of the lockfile
+  counts; there is no allow-list.
   docs/releasing.md step 4 runs it before the push and says what a hit
   means: it is fixed in that release, by a targeted `cargo update -p`
   or in the example's manifest. .github/workflows/advisories.yml runs
