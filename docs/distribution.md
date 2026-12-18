@@ -150,8 +150,8 @@ smoke consumer's own system file is committed as a template,
 first — only so that this repository ships a single `.asd`; your
 application's is an ordinary file.) The
 executable lands next to the `.asd`. Four facts shape the system
-definition and that build script, all verified against ECL 21.2.1 as
-packaged by Debian/Ubuntu (bundled ASDF 3.1.8.8):
+definition and that build script, found on ECL 21.2.1 as packaged by
+Debian/Ubuntu (bundled ASDF 3.1.8.8); CI runs this recipe on 24.5.10:
 
 ```lisp
 (defsystem "my-app"
@@ -165,14 +165,15 @@ packaged by Debian/Ubuntu (bundled ASDF 3.1.8.8):
   :components ((:file "main")))
 ```
 
-1. **ASDF must exist at startup, and cannot be linked in.** cffi's
+1. **ASDF must exist at startup, and is not linked in.** cffi's
    compiled code references ASDF packages at object-load time (its lazy
    `cffi-libffi` loader), and rulisp calls UIOP at runtime. ASDF's default
    on ECL is to link `cmp` — and `uiop`/`asdf` when it finds a prebuilt
-   one — statically into the program. The distro package ships only the
-   `.fas` files, neither `libcmp.a` nor `libasdf.a`, yet its `cmp.asd`
-   still declares `:lib #P"SYS:LIBCMP.A"`, so the link fails with
-   `ld: cannot find …/ecl-21.2.1/libcmp.a`. `:no-uiop t` turns the static
+   one — statically into the program. ECL 21.2.1's package (Ubuntu 22.04
+   and 24.04) ships only the `.fas` files, neither `libcmp.a` nor
+   `libasdf.a`, yet its `cmp.asd` still declares `:lib #P"SYS:LIBCMP.A"`,
+   so the link fails with `ld: cannot find …/ecl-21.2.1/libcmp.a`
+   (Ubuntu 26.04's 24.5.10 ships both). `:no-uiop t` turns the static
    link off and the prologue `require`s `asdf.fas` before any linked
    module initializes. The executable already needs the ECL runtime
    (`libecl.so`, per `ldd`) from the same installation, so this adds no

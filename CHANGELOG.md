@@ -298,6 +298,30 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   changes. rustfmt is not adopted in this release: its first pass would
   reformat 10 files and move about 99 rows of the registers that cite
   source lines (decided on 2026-12-18).
+- **The support table names the Lisp versions CI runs, and CI names its
+  runner images.** README §Status said the table is exactly the required
+  jobs, yet it claimed SBCL 2.1.11+ and ECL 21.2.1, which no job runs:
+  the Linux jobs install from the runner image's packages, and when
+  GitHub moved `ubuntu-latest` to Ubuntu 26.04 (2026-10-19 to 11-19) ECL
+  went from 21.2.1 to 24.5.10 and SBCL on x86-64 from 2.2.9 to 2.6.0,
+  with no commit. The table now names each job's version: SBCL 2.6.0 on
+  Linux x86-64 and 2.2.9 on aarch64 (Ubuntu 26.04's and 24.04's
+  packages), Homebrew's and Chocolatey's current SBCL on macOS and
+  Windows (2.6.11 on 2026-12-18), Clozure CL 1.13, and ECL 24.5.10,
+  Ubuntu 26.04's package of a develop snapshot of 2025-09-14. ci.yml and
+  blobs.yml name their images instead of `-latest` labels
+  (`ubuntu-26.04`, `macos-26`, `windows-2025-vs2026`; `ubuntu-24.04-arm`
+  as before), so the next image move is a commit. Homebrew, Chocolatey
+  and the Quicklisp dist still move on their own, so each of the six
+  Lisp jobs now prints its Lisp's type and version and the dist's
+  version, on ECL also ASDF's, on one `rulisp-ci:` line after its
+  Quicklisp install. docs/installation.md gives the same versions and
+  says that Clozure CL 1.13, the version CI tests, has no native Apple
+  silicon build and 1.14 has one; docs/distribution.md says its four
+  ECL facts were found on 21.2.1, whose package in Ubuntu 22.04 and
+  24.04 lacks `libcmp.a` and `libasdf.a`, while 26.04's 24.5.10 ships
+  both and CI runs the same recipe on it. No job is added for SBCL
+  2.1.11 or ECL 21.2.1 (decided on 2026-12-18).
 
 ## 0.8.1 — 2026-11-24
 

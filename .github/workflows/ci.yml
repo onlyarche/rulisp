@@ -22,7 +22,7 @@ env:
 jobs:
   rust:
     name: cargo tests (golden manifest + trybuild)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-15
@@ -66,7 +66,7 @@ jobs:
     # three published crates plus wordbag: the code the macros GENERATE is
     # held to the MSRV too, not only the macros themselves.
     name: MSRV (cargo check on the declared rust-version)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - run: |
@@ -80,7 +80,7 @@ jobs:
 
   sbcl-linux:
     name: SBCL / Linux x86-64 (required)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -105,6 +105,16 @@ jobs:
             sleep 15
           done
           exit 1
+      # README §Status names the version each required job runs. runs-on
+      # names an image, not a -latest label, and with it the apt packages
+      # (a commit moves it, with README); brew, choco and the Quicklisp
+      # dist move on their own. Each Lisp job prints what it got on a
+      # `rulisp-ci:` line, right after its Quicklisp install.
+      - name: print the Lisp and Quicklisp versions
+        run: |
+          sbcl --non-interactive \
+            --eval '(load (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname)))' \
+            --eval '(format t "~&rulisp-ci: ~A ~A quicklisp ~A~%" (lisp-implementation-type) (lisp-implementation-version) (ql:dist-version "quicklisp"))'
       - name: oracle gate (hand-written shims)
         run: make test-m2
       - name: full gate (macro pipeline + hardening)
@@ -169,7 +179,7 @@ jobs:
 
   ccl-linux:
     name: CCL / Linux x86-64 (required)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-15
@@ -196,6 +206,12 @@ jobs:
             sleep 15
           done
           exit 1
+      - name: print the Lisp and Quicklisp versions
+        run: |
+          "$HOME/ccl/lx86cl64" --batch \
+            --eval '(load (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname)))' \
+            --eval '(format t "~&rulisp-ci: ~A ~A quicklisp ~A~%" (lisp-implementation-type) (lisp-implementation-version) (ql:dist-version "quicklisp"))' \
+            --eval '(quit)'
       - run: make test-ccl CCL="$HOME/ccl/lx86cl64"
       - name: fetch suite on CCL
         run: make test-fetch-ccl CCL="$HOME/ccl/lx86cl64"
@@ -204,7 +220,7 @@ jobs:
 
   sbcl-macos:
     name: SBCL / macOS arm64 (required)
-    runs-on: macos-latest
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-15
@@ -227,6 +243,11 @@ jobs:
             sleep 15
           done
           exit 1
+      - name: print the Lisp and Quicklisp versions
+        run: |
+          sbcl --non-interactive \
+            --eval '(load (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname)))' \
+            --eval '(format t "~&rulisp-ci: ~A ~A quicklisp ~A~%" (lisp-implementation-type) (lisp-implementation-version) (ql:dist-version "quicklisp"))'
       - run: make test-m4
       # Promoted 2026-09-28 after 37 consecutive green runs since 2026-09-03
       # (the step never failed itself). DEMOTION, should it flake: restore
@@ -240,7 +261,7 @@ jobs:
 
   sbcl-windows:
     name: SBCL / Windows x86-64 (required)
-    runs-on: windows-latest
+    runs-on: windows-2025-vs2026
     defaults:
       run:
         shell: bash
@@ -286,6 +307,11 @@ jobs:
             sleep 15
           done
           exit 1
+      - name: print the Lisp and Quicklisp versions
+        run: |
+          sbcl --non-interactive \
+            --eval '(load (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname)))' \
+            --eval '(format t "~&rulisp-ci: ~A ~A quicklisp ~A~%" (lisp-implementation-type) (lisp-implementation-version) (ql:dist-version "quicklisp"))'
       - name: full gate
         run: make test-m4
       # the fetch suite on Windows (fetch.dll ships in every release).
@@ -320,7 +346,7 @@ jobs:
     # in ROADMAP.md item 8, and (c) downgrades CHANGELOG/README wording
     # from "supported" to "best-effort" — never silently.
     name: ECL / Linux (required)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-15
@@ -343,6 +369,13 @@ jobs:
             sleep 15
           done
           exit 1
+      - name: print the Lisp, Quicklisp and ASDF versions
+        run: |
+          ecl --norc \
+            --eval '(load (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname)))' \
+            --eval '(format t "~&rulisp-ci: ~A ~A quicklisp ~A asdf ~A~%" (lisp-implementation-type) (lisp-implementation-version) (ql:dist-version "quicklisp") (asdf:asdf-version))' \
+            --eval '(ext:quit 0)' 2>&1 | tee versions.log
+          grep -q '^rulisp-ci: ' versions.log   # ecl's exit status proves nothing (below)
       # ecl exits 0 even after landing in the debugger on EOF — require the
       # suite's own summary line so a crashed run cannot show green
       - run: |
@@ -390,6 +423,11 @@ jobs:
             sleep 15
           done
           exit 1
+      - name: print the Lisp and Quicklisp versions
+        run: |
+          sbcl --non-interactive \
+            --eval '(load (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname)))' \
+            --eval '(format t "~&rulisp-ci: ~A ~A quicklisp ~A~%" (lisp-implementation-type) (lisp-implementation-version) (ql:dist-version "quicklisp"))'
       - run: make test-m4
       - name: fetch suite on aarch64
         run: make test-fetch

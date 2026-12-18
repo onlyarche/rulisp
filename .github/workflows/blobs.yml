@@ -39,15 +39,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-26.04
             suffix: linux-x86_64
             ext: so
             lib: lib
-          - os: macos-latest
+          - os: macos-26
             suffix: darwin-arm64
             ext: dylib
             lib: lib
-          - os: windows-latest
+          - os: windows-2025-vs2026
             suffix: windows-x86_64
             ext: dll
             lib: ''      # cargo drops the prefix on Windows; so does load-blob-crate
@@ -93,7 +93,7 @@ jobs:
 
   release:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:

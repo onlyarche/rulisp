@@ -130,14 +130,21 @@ threat model: [SECURITY.md](https://github.com/onlyarche/rulisp/blob/main/SECURI
 ## Status
 
 0.8.1. A host is supported exactly when it is a **required** CI job
-(docs/stability.md §5); this table is that matrix, and nothing else is
-claimed:
+(docs/stability.md §5); this table is that matrix, each cell the Lisp
+version its job runs, and nothing else is claimed:
 
 | Host | Linux x86-64 | macOS arm64 | Windows x86-64 | Linux aarch64 |
 |---|---|---|---|---|
-| SBCL 2.1.11+ | required | required | required | required |
-| Clozure CL 1.13 | required | — | — | — |
-| ECL 21.2.1 | required | — | — | — |
+| SBCL | 2.6.0 | current Homebrew (2.6.11) | current Chocolatey (2.6.11) | 2.2.9 |
+| Clozure CL | 1.13 | — | — | — |
+| ECL | 24.5.10 | — | — | — |
+
+SBCL and ECL on Linux are the Ubuntu packages of the runner image each
+job pins (Ubuntu 26.04; 24.04 on aarch64) — ECL's 24.5.10 there is a
+develop snapshot of 2025-09-14 — and the CCL job downloads the 1.13
+release. macOS and Windows take Homebrew's and Chocolatey's current
+SBCL, 2.6.11 on 2026-12-18. Each job's log prints its versions on a
+`rulisp-ci:` line.
 
 Every required job runs the full gate (races, nested callbacks, reload,
 the 10k-op fuzzers, and dump/restore where the host dumps images); SBCL on

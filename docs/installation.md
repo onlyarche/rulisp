@@ -8,7 +8,7 @@ dependencies, and how to verify the install.
 | Dependency | Why | Verified with |
 |---|---|---|
 | Rust toolchain (`cargo`, `rustc`) | builds glue crates; invoked by `rulisp:use-crate` at development time only — loading the `rulisp` system itself needs no Rust | 1.78 or newer (the MSRV, checked in CI on exactly that toolchain); the other CI jobs build with the current stable |
-| A Common Lisp | the host | the support table in [README §Status](../README.md#status) — the CI-required matrix: SBCL 2.1.11+ on Linux (x86-64 and aarch64), macOS and Windows; Clozure CL 1.13 and ECL 21.2.1 on Linux |
+| A Common Lisp | the host | the support table in [README §Status](../README.md#status) — the CI-required matrix: SBCL 2.6.0 on Linux x86-64 and 2.2.9 on aarch64 (Ubuntu 26.04's and 24.04's packages), and Homebrew's and Chocolatey's current SBCL on macOS and Windows (2.6.11 on 2026-12-18); Clozure CL 1.13 and ECL 24.5.10 (Ubuntu 26.04's, a develop snapshot of 2025-09-14) on Linux x86-64 |
 | Quicklisp | pulls the CL dependencies | current dist |
 | CL libraries: `cffi`, `babel`, `trivial-garbage`, `bordeaux-threads` (+ `fiveam` for the test suites) | FFI, UTF-8, finalizers, locks | Quicklisp dist versions |
 | C toolchain (linker) | Rust needs a system linker | gcc / Xcode CLT / MSVC build tools |
@@ -55,8 +55,8 @@ repository's CI covers musl.
 
 ## macOS
 
-> Status: CI-verified on macOS arm64 with SBCL (full suite green). On
-> Apple Silicon use SBCL; Clozure CL has no native arm64 macOS build.
+> Status: CI-verified on macOS arm64 with SBCL (full suite green). On Apple Silicon use SBCL:
+> Clozure CL 1.13, the version CI tests, has no native arm64 macOS build (1.14 has one, untested here).
 
 ```sh
 # 1. linker (if you don't have Xcode CLT yet)
