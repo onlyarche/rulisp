@@ -157,7 +157,7 @@ tiers (docs/stability.md §5): SBCL gets every feature, CCL gets what
 portable libraries can express, and ECL keeps the core. ECL notes: a C toolchain is required for callbacks (rulisp
 natively compiles trampolines to dodge an upstream GC bug we root-caused
 — docs/upstream/ecl-dynamic-callback-gc.md), and foreign-thread stored
-callbacks are unsupported there. After `(ext:install-bytecodes-compiler)` the trampolines compile to bytecodes instead, with no error, and crash after a garbage collection: load crates with callbacks while the C compiler is installed (ECL's default; `(ext:install-c-compiler)` restores it).
+callbacks are unsupported there. After `(ext:install-bytecodes-compiler)` the trampolines compile to bytecodes instead, with no error, and crash after a garbage collection: load crates with callbacks while the C compiler is installed (ECL's default; `(ext:install-c-compiler)` restores it). A trampoline made under the bytecodes compiler stays in the image, as rulisp keeps one per callback shape and reuses it in every later load or reload, so restart the image after switching back.
 
 Versions up to 0.2.1 have a soundness hole (issue #1: an explicit
 `'static` in an export signature could retain a Lisp-owned buffer past

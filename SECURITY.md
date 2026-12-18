@@ -91,10 +91,13 @@ It does not bound:
   all: one built by Rust asks for 1.1 MiB of memory before it runs
 - numbers you set too high: both are taken as given, up to 2^64−1. Fuel
   there is an unmetered run in all but name, and its host-call budget is
-  as long. A memory limit there leaves wasm32's own ceiling: a guest
-  grew its memory to 65,536 pages and, in another run, its table to
-  about half a billion entries — 4.3 GB resident each time (measured on
-  a 15 GB host) — and the captured output has no cap but the fuel
+  as long. A memory limit there leaves only wasm32's 4 GiB to a 32-bit
+  memory or table (a guest grew its memory to 65,536 pages and, in another
+  run, its table to about half a billion entries: 4.3 GB resident each
+  time, measured on a 15 GB host), and to a 64-bit one, which make-wasi
+  loads too (memory64 is on in wasmi's default `Config`), only the host's
+  allocator and the fuel, a unit per 64 bytes of growth — and the captured
+  output has no cap but the fuel
 - a run in progress: only its fuel and its host-call budget end it.
   `rulisp:free` from another thread does not stop it
 - one host call in flight: it may touch the whole guest memory, or list a
@@ -183,7 +186,8 @@ It does not bound:
   defaults
 - **the kernel's backlog** — a client queued there when the server stops
   is reset, not answered; and a connection still sending its head at stop
-  is given until HEAD-MS before `server-stopped` turns T
+  is given until HEAD-MS, and then the lingering close (one second at
+  most), before `server-stopped` turns T
 - **per-connection buffers** — about 0.4 MB of head buffer per HTTP/1.1
   connection and the 1 MB window per HTTP/2 one, times MAX-CONNECTIONS,
   beside the bodies above

@@ -200,7 +200,7 @@ Debian/Ubuntu (bundled ASDF 3.1.8.8); CI runs this recipe on 24.5.10:
    (`*compile-verbose*` is bound off around its own compiles); when `gcc`
    is missing, ECL itself prints `;;; Internal error: ** Error code 1 when
    executing (EXT:RUN-PROGRAM "gcc" …)` before `load-crate` signals — that
-   line is the tell. Do not install ECL's bytecodes compiler to do without `gcc`: after `(ext:install-bytecodes-compiler)` a crate's callback trampolines compile to bytecodes, with no error, and crash after a garbage collection (README's ECL notes).
+   line is the tell. Do not install ECL's bytecodes compiler to do without `gcc`: after `(ext:install-bytecodes-compiler)` a crate's callback trampolines compile to bytecodes, with no error, and crash after a garbage collection, and one made so is reused for its callback shape until the process ends, `(ext:install-c-compiler)` or not (README's ECL notes).
 4. **Load the dependencies before `program-op`.** With the bundled ASDF
    3.1.8.8, `(asdf:make "my-app")` from a cold output cache dies with
    `COMPILE-FILE-ERROR while compiling #<cl-source-file
@@ -253,8 +253,8 @@ system to Ultralisp/ocicl.
 
 ## Publishing rulisp itself
 
-One command publishes the three crates, dependencies first (the examples
-are `publish = false`):
+One command publishes the three crates, dependencies first (cargo 1.90
+or later; the examples are `publish = false`):
 
 ```sh
 cargo publish --workspace

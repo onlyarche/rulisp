@@ -170,7 +170,7 @@ Differences from the borrowed form:
   invocation of stored callbacks is UNSUPPORTED there: ECL cannot adopt
   threads it didn't create (`ecl_import_current_thread` would have to run
   on the foreign thread itself). Invoke stored callbacks from Lisp-visible
-  threads only, or use the queue pattern. The trampolines are native only while ECL's C compiler is installed: after `(ext:install-bytecodes-compiler)` they compile to bytecodes, with no error, and are unsafe as above — unguarded (§12).
+  threads only, or use the queue pattern. The trampolines are native only while ECL's C compiler is installed: after `(ext:install-bytecodes-compiler)` they compile to bytecodes, with no error, and are unsafe as above — unguarded (§12). One made then stays after `(ext:install-c-compiler)`: rulisp keeps one trampoline per callback shape for the image's life, so restart the image.
 - Signals: a plain Rust cdylib (tokio included) installs no signal
   handlers. **Audit glue-crate dependencies for `sigaction`** (JIT,
   wasmtime, crash-handler crates are the usual offenders) — SBCL's GC is
@@ -366,7 +366,7 @@ Legend: **compile-error** = macro check or type-system mechanism · **runtime-ch
 | Handle stamped with birth generation; accepted only by wrappers of that same birth generation | runtime-check | `lisp/src/handle.lisp:30-52` (`cell-begin-call` gate); `lisp/src/codegen.lisp:498-504,342-352`; test `m6.captured-wrapper-gate`. The generation counter is not writable through the exported API: `crate-generation` is a reader (v0.6 — an exported setf once let a stale handle into a new library); test `v06.crate-generation-is-read-only` |
 | Handle always freed by its birth generation's free shim | runtime-check | `lisp/src/codegen.lisp:342-352` (gen-ctx free-table); `lisp/src/handle.lisp:65,91` (`cell-free-fn`); test `m6.reload` (`tests/suite/m1.lisp:254`) |
 | **§6 — Callbacks (wire + borrowed)** | | |
-| Fn-ptr param + reserved uint64 userdata (0 in v1); trampoline returns 0 OK / 1 condition-stashed | runtime-check | `lisp/src/codegen.lisp:132-165` (returns), `:517` (`:uint64 0`); `crates/rulisp-macros/src/lib.rs:595-612` |
+| Fn-ptr param + reserved uint64 userdata (0 in v1); trampoline returns 0 OK / 1 condition-stashed | runtime-check | `lisp/src/codegen.lisp:132-165` (returns), `:518` (`:uint64 0`); `crates/rulisp-macros/src/lib.rs:595-612` |
 | §6.1 Callback invoked only on calling thread before export returns; `!Send`/`!Sync` + lifetime-pinned; storing = compile error | compile-error | `crates/rulisp/src/lib.rs:194-198` (`PhantomData *mut ()`), `254-269` (ShimFrame pin); `crates/rulisp/tests/ui/stored_callback.rs`, `crates/rulisp/tests/ui/static_lifetime.rs` |
 | §6.2 Lisp condition never unwinds through Rust: trampoline catches serious-condition, stashes it, returns 1 | runtime-check | `lisp/src/codegen.lisp:145-159`; test `m5.callback-condition-identity` |
 | §6.2 Rust sees `Err(CallbackError)` and unwinds normally: destructors run | test | `m5.callback-condition-identity` (`tests/suite/m1.lisp:202-215`, guard-drops assertion `:214`); Err mapping `crates/rulisp/src/lib.rs:274-288` |
@@ -424,7 +424,7 @@ Legend: **compile-error** = macro check or type-system mechanism · **runtime-ch
 | Load-bearing keys raise `:schema`; enhancement keys ride the ignore rule; a newer crate warns `rulisp-version-skew` on an older loader | test | `v05.newer-rulisp-warns` (`tests/suite/v05.lisp`); `%check-rulisp-version` (`lisp/src/manifest.lisp`); rule text §11 |
 | Unknown keys are ignored everywhere; additive evolution is free | test | `fx.unknown-keys-ignored` (`tests/suite/m2.lisp:68-72`); getf-based parsing ignores by construction |
 | Type vocabulary is closed: tokens outside it signal `manifest-error` at binding generation | runtime-check | `lisp/src/codegen.lisp:40-42,80-86,167-175`; test `fx.partial-generation-ban` (`m2.lisp:107-129`); macro side: trybuild `ui/bad_type.rs` |
-| `(:option T)`: leading uint8 present flag; value meaningful only when present; Lisp NIL ↔ None | test | `v02.option-result` + `v02.option-param` (`tests/suite/v02.lisp:52-62`); mechanism `codegen.lisp:274-295,456-476`, `ffi.lisp:275-285` |
+| `(:option T)`: leading uint8 present flag; value meaningful only when present; Lisp NIL ↔ None | test | `v02.option-result` + `v02.option-param` (`tests/suite/v02.lisp:52-62`); mechanism `codegen.lisp:274-295,456-477`, `ffi.lisp:275-285` |
 | `(:option T)` with `:bool` inner is rejected (nil ambiguity) | compile-error | `crates/rulisp-macros/src/lib.rs:226-230` (param), `361-365` (result) |
 | `(:option :bool)` rejected by the loader too (hand-written manifests) | runtime-check | `option-inner` (`lisp/src/codegen.lisp`), both param and result branches; test `v04.option-bool-rejected-by-the-loader` |
 | `(:vec S)`: S scalar only; len counts ELEMENTS; freed via `dealloc(ptr, len*sizeof(S), alignof(S))` | runtime-check | `lisp/src/codegen.lisp:80-86,326-340`; `crates/rulisp-runtime/src/lib.rs:195-206`; test `v02.vec-roundtrip` (`v02.lisp:69-81`) |

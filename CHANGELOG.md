@@ -70,7 +70,8 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   signalled `rulisp:invalid-argument` with the reader NIL, where the
   class and docs/usage.md say it is the Lisp function called. The two
   signals in lisp/src/ffi.lisp carry the name now, and
-  `v08.condition-readers` reads it on both paths.
+  `v08.condition-readers` reads it on both paths. The main suite is 751
+  checks on SBCL and CCL (747) and 731 on ECL (727).
 - **The httpd suite's dump test no longer loses a race with its own
   probe.** The dump hook stops the servers, then the probes; a probe
   aborted its connections at once, so the 503 a server had just written
@@ -85,10 +86,11 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   strips the PATH.
 - **The test system names everything its suites use.**
   tests/suite/httpd.lisp called `alexandria:flatten`, which
-  `rulisp/test` (`#:rulisp #:fiveam`) does not declare and which loaded
-  only because cffi brings alexandria in; the suite has its own
-  `flatten` now. The header of crates/rulisp/tests/compile_fail.rs no
-  longer counts "five" forbidden shapes over ten cases.
+  `rulisp/test` (`#:rulisp #:fiveam`) does not declare: it came in only
+  through dependencies (cffi, bordeaux-threads and fiveam each depend on
+  alexandria); the suite has its own `flatten` now. The header of
+  crates/rulisp/tests/compile_fail.rs no longer counts "five" forbidden
+  shapes over ten cases.
 - **The release gate takes a short SHA and survives one bad API
   answer.** `tools/required-ci-green.sh 2b7e163` answered `release
   refused: no CI run for 2b7e163` for a commit whose run was green (the
@@ -139,11 +141,11 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   and its function name. The loader's docstring for
   `rust-panic-message` said such a payload "reads as its type"; it
   says what the runtime does. BOUNDARY §12's legend states that a
-  runtime-check or test row may name a limit in its cell. No crate's
-  source changes. The main suite is 747 checks on SBCL and CCL (743)
-  and 727 on ECL (723).
+  runtime-check or test row may name a limit in its cell. The runtime's
+  message is unchanged. The main suite is 747 checks on SBCL and CCL
+  (743) and 727 on ECL (723).
 - **Three tests pin what 0.7 probed in the WASI sandbox and left
-  unpinned** (examples/wasm; its source is unchanged — none of the
+  unpinned** (examples/wasm needed no change for them — none of the
   three is a defect). `wasm.wasi-limits-at-u64-max-are-taken-as-given`:
   fuel and the memory limit at 2^64−1 are neither refused nor clamped;
   a guest runs as it does under small numbers and `wasi-fuel-left`
@@ -158,12 +160,14 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   every later call, and the run goes on to the end of its fuel on a
   store dropped only when it returns (on Linux the test sees the
   preopen's descriptor outlive the free; other hosts skip that part).
-  SECURITY.md gains what follows from them: numbers set that high bound
-  nothing but wasm32's ceiling and the host's allocator (measured: a
-  guest's memory and, in another run, its table each reached 4.3 GB
-  resident), 0 is not "unlimited", and a free does not stop a run. The
-  wasm suite is 219 checks (197); the main suite is 773 on SBCL and
-  CCL and 753 on ECL.
+  SECURITY.md gains what follows from them: numbers set that high leave
+  a 32-bit memory or table only wasm32's 4 GiB (measured: a guest's
+  memory and, in another run, its table each reached 4.3 GB resident)
+  and a 64-bit one, which make-wasi loads too (wasmi's default
+  configuration has memory64 on), only the host's allocator; 0 is not
+  "unlimited"; and a free does not stop a run. The wasm suite is 219
+  checks (197); the main suite is 773 on SBCL and CCL (751) and 753 on
+  ECL (731).
 - **A check for known advisories in what the release assets are built
   from.** tools/check-advisories.sh sends the name and version of each
   crates.io package in Cargo.lock to osv.dev, which carries both
@@ -286,10 +290,11 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   `cargo tests` job, which a release requires green, now ends by
   installing Rust 1.100.1 with clippy and running clippy over every
   crate and target of the workspace with `-D warnings`, so a warning
-  fails the job. The toolchain is pinned so that a new stable's lints
-  cannot turn the job red with no commit; the pin moves only by a
+  fails the job. The toolchain is pinned so that a new stable's clippy
+  lints cannot turn the job red with no commit; the pin moves only by a
   deliberate commit (docs/releasing.md step 9), and the job's other
-  steps stay on `stable`. The first pass found 11 warnings, none of them
+  steps stay on `stable`, where a new rustdoc lint or compiler message
+  still can. The first pass found 11 warnings, none of them
   a bug: each marks code that is as intended — the borrowing helpers'
   explicit lifetimes, which BOUNDARY §4 quotes, for one — and is allowed
   in a `[lints.clippy]` table at the end of its package's Cargo.toml,

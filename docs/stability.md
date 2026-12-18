@@ -72,13 +72,13 @@ which stops being true in the compat tree at every version bump.
 ## 3. Deprecation
 
 Policy only — nothing is deprecated today. Reviewed for 0.6, for 0.7 and
-again for 0.8: no rename or removal found necessary — 33 of the 47
-exports are used by README, BOUNDARY, the quickstart, the suite or the
-fetch and httpd veneers; the other fourteen (`rulisp-error`,
-`invalid-handle-error`, the eleven condition readers and `crate-name`)
-are the condition protocol and one accessor, pinned by the golden
-(docs/usage.md §Handling conditions names the protocol) — the 0.8 review
-counted them where the earlier reviews had written "every export";
+again for 0.8: no rename or removal found necessary — 44 of the 47 exports
+are used by README, BOUNDARY, the quickstart, the suite or the fetch and
+httpd veneers (0.8.2's `v08.condition-readers` reads the eleven condition
+readers); the other three (`rulisp-error`, `invalid-handle-error`,
+`crate-name`) are two condition superclasses and an accessor, pinned by the
+golden (docs/usage.md §Handling conditions names the protocol) — the 0.8
+review counted them where the earlier reviews had written "every export";
 argument conventions are consistent (paths positional, `:package`
 keyword throughout); and a class name in a `handler-case` cannot be
 staged by a style-warning anyway. 0.6's one tightening, the undocumented

@@ -899,10 +899,10 @@ and not a user's."
   "Fuel and the memory number at 2^64-1 are neither refused, clamped nor
 wrapped: the guest runs as under small numbers, the fuel it consumed is
 the same, and what is left is the maximum less that. So the caller who
-passes them has an unmetered run and no memory bound but wasm32's own
-4 GiB (SECURITY.md says so; growing to it is measured, not run here — it
-is 4 GiB resident). A failure means a huge number is now refused or
-changed on the way in — or overflowed somewhere."
+passes them has an unmetered run; wasm32's 4 GiB bounds a 32-bit memory,
+and only the host's allocator a 64-bit one, which make-wasi loads too
+(SECURITY.md; neither growth is run here). A failure means a huge
+number is now refused or changed on the way in — or overflowed somewhere."
   (let ((u64-max (1- (expt 2 64)))
         (consumed nil))
     (with-wasi (w "wasi-hello.wat")

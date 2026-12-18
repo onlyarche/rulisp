@@ -92,8 +92,13 @@ a bytecodes `.fasc`, the trampoline goes through
 26.5.5 on 2026-12-18: plain ECL (the appendix's second control) failed
 at the first call after a full GC in 7 runs of 7, and so did a
 trampoline made by rulisp's own `ensure-trampoline`, which signalled
-nothing, in 5 of 5; with `(ext:install-c-compiler)` after it, rulisp's
-trampoline survived five rounds of GC again (2 of 2).
+nothing, in 5 of 5; with `(ext:install-c-compiler)` after it, and the
+trampoline defined only after that, rulisp's trampoline survived five
+rounds of GC again (2 of 2). Switching back does not repair a trampoline
+defined before: rulisp keeps one per callback shape for the image's life
+(`*trampolines*` in `lisp/src/codegen.lisp`), so every later load or
+reload of a crate with that shape reuses the bytecodes one; restart the
+image.
 
 ## Appendix: the reproduction
 
