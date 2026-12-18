@@ -810,7 +810,11 @@ impl Wasi {
     /// most about a second plus a microsecond per unit of fuel, plus the
     /// one host call in flight (which may touch MEMORY-LIMIT bytes, or
     /// list a directory as large as the host made it): size FUEL as the
-    /// seconds you can wait times a million.
+    /// seconds you can wait times a million. Without a reason to choose
+    /// otherwise, use 30,000,000 — about thirty seconds, the timeout the
+    /// fetch example's requests have by default (http:request's
+    /// :timeout-ms 30000): a run holds the calling thread as a request
+    /// waiting on a server does, and is given as long.
     ///
     /// What the numbers do not bound: resident host memory reaches about
     /// three times MEMORY-LIMIT (memory, table, captured output); the time

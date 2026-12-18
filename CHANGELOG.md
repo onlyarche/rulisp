@@ -199,6 +199,17 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   of those eight fetches three attempts fifteen seconds apart. The
   tarball is fetched with `curl -fsSL`, so an HTTP error fails the step
   instead of saving an error page for `tar` to trip on.
+- **The WASI sandbox's fuel has a number to start from: 30,000,000.**
+  `wasm:make-wasi`'s docstring and docs/usage.md said how fuel turns
+  into time but named no value. Both now recommend 30,000,000, about
+  thirty seconds — the time the fetch client waits for a response by
+  default (`:timeout-ms` 30000) — because a run holds the calling
+  thread as such a request does. Measured on a two-core x86-64 host:
+  a tight loop uses that fuel up in 0.4 s on the default debug build
+  (0.1 s on release), and a guest looping on `random_get` is stopped by
+  the budget for WASI calls at 31.2 s. Nothing in the code changes: the
+  fuel stays a required argument with no default, and values up to
+  2^64−1 are still taken as given (decided on 2026-12-18).
 
 ## 0.8.1 — 2026-11-24
 

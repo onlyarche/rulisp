@@ -216,6 +216,20 @@ CL-USER> (let ((s (wasm:make-wasi (guest "wasi-hello.wat") 1000000 1048576)))
 "
 ```
 
+For a module of your own, start the fuel at 30,000,000: a run then ends
+within about thirty seconds, the time the fetch client waits for a
+response by default (`:timeout-ms` 30000 in
+[docs/fetch.md](fetch.md#limits)). That is the reason for the number: a
+run holds the calling thread as a request waiting on a server does, so
+it is given as long. Nearly all of that time is the budget for WASI
+calls, which fuel does not meter: it is a second plus a microsecond per
+unit of fuel, and a guest calling `random_get` in a loop was stopped at
+31.2 s with its fuel barely touched. The instructions themselves are
+quick — a tight loop used up 30,000,000 fuel in 0.4 s on the debug
+build `use-crate` makes by default and in 0.1 s on a release build (a
+two-core x86-64 Linux host). For another bound, scale by a million a
+second.
+
 A trap, running out of fuel and a refused call each signal
 `wasm:wasm-error`, a subclass of `rulisp:rust-error`
 ([Handling conditions](#handling-conditions)):
