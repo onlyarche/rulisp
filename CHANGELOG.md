@@ -322,6 +322,26 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   24.04 lacks `libcmp.a` and `libasdf.a`, while 26.04's 24.5.10 ships
   both and CI runs the same recipe on it. No job is added for SBCL
   2.1.11 or ECL 21.2.1 (decided on 2026-12-18).
+- **The ECL bug report is re-checked, and a hole in rulisp's way around
+  the bug is written down.** docs/upstream/ecl-dynamic-callback-gc.md,
+  the notes on ECL's `si::make-dynamic-callback` bug (a callback made
+  through it fails after a garbage collection), said "apparently
+  unreported upstream as of 2026-07". It now says what holds on
+  2026-12-18: not filed; reproduced on ECL 26.5.5 by a plain-ECL test,
+  now printed in the page (23 runs of 23 failed at the first call after
+  a full GC); the function is byte-identical from 21.2.1 to ECL's
+  develop branch, the 24.5.10 snapshot CI installs included; ECL's
+  tracker has no matching issue. ECL's contributing rules of 2026-09-14
+  ask for discussion messages written by a person, so the page is notes
+  for a report the maintainer writes, not its text. The hole: on ECL
+  rulisp compiles each callback trampoline with `compile-file` to stay
+  off the buggy path, and refuses to load a crate when that fails, but
+  after `(ext:install-bytecodes-compiler)` `compile-file` succeeds with
+  bytecodes, the trampoline is on the buggy path again, and nothing
+  signals; through rulisp's own trampoline code it failed at the first
+  call after a full GC in 5 runs of 5. README's ECL notes, BOUNDARY §7
+  and §12 and docs/distribution.md say so. No code changes: a guard is
+  left for a later version (decided on 2026-12-18).
 
 ## 0.8.1 — 2026-11-24
 

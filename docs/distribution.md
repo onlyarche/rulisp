@@ -200,7 +200,7 @@ Debian/Ubuntu (bundled ASDF 3.1.8.8); CI runs this recipe on 24.5.10:
    (`*compile-verbose*` is bound off around its own compiles); when `gcc`
    is missing, ECL itself prints `;;; Internal error: ** Error code 1 when
    executing (EXT:RUN-PROGRAM "gcc" …)` before `load-crate` signals — that
-   line is the tell.
+   line is the tell. Do not install ECL's bytecodes compiler to do without `gcc`: after `(ext:install-bytecodes-compiler)` a crate's callback trampolines compile to bytecodes, with no error, and crash after a garbage collection (README's ECL notes).
 4. **Load the dependencies before `program-op`.** With the bundled ASDF
    3.1.8.8, `(asdf:make "my-app")` from a cold output cache dies with
    `COMPILE-FILE-ERROR while compiling #<cl-source-file
