@@ -7,6 +7,44 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
 
 ## Unreleased (0.8.2 development)
 
+### Security
+
+- **The wasm asset is built on wasmi 0.51.5, past CVE-2025-66627.** The
+  wasm asset of every release from 0.4.0 to 0.8.1 (on three hosts
+  through 0.6.0, four since 0.7.0) is built on wasmi 0.50.0, which has
+  CVE-2025-66627 (GHSA-g4v2-cjqp-rfmq, high): a use-after-free when the
+  host cannot allocate the growth of a linear memory. A guest reaches it
+  when its `memory.grow` passes the limiter and the host's allocator
+  then fails — under `wasm:make-wasm`, which has no limiter, under
+  `wasm:make-wasi` with very large limits, or on a host without memory
+  overcommit. examples/wasm now asks for wasmi and wasmi_wasi 0.51 and
+  gets 0.51.5 (the fix is in 0.51.3). The wasm suite passes unchanged on
+  SBCL, CCL and ECL. Two defaults of wasmi's change with it, and no test
+  pins either: a guest's interpreter stack can now take 8 MB of host
+  memory, where 0.50 stopped it at 1 MiB, and recursion stops at 1000
+  calls, not 1024. SECURITY.md and `wasm:make-wasi`'s docstring count
+  the stack beside the memory number.
+- **The other dependencies compiled into the release assets are past
+  their advisories.** The same releases' fetch asset carries advisories
+  in rustls (two medium — TLS 1.3 handshake messages accepted across
+  encryption levels, secrets in `Debug` output — and two low), in
+  rustls-webpki and webpki-roots (distrusted emSign intermediates
+  accepted) and in h2 (a denial of service through empty DATA frames),
+  and one each in tokio and url whose affected functions nothing in the
+  asset calls; the wasm asset since 0.7.0 carries one in rustix,
+  likewise not called. Cargo.lock moves each to a fixed release in its
+  semver range (h2 0.4.21, rustls 0.23.49, rustls-webpki 0.103.17,
+  webpki-roots 1.0.12, tokio 1.54.2, url 2.5.9, rustix 1.1.6), and three
+  that no asset compiles (serde_json, quinn-proto, quinn-udp): sixteen
+  packages move, with form_urlencoded (for url) and the five of wasmi,
+  and nothing else. On 2026-12-18 an OSV query of the 236 crates.io
+  packages in Cargo.lock finds no advisory (26 records on 11 packages
+  before). The three crates on crates.io contain none of these
+  dependencies, and their own four do not move. A tag's assets are built
+  from that tag's Cargo.lock, and so is a re-run: the assets of 0.4.0 to
+  0.8.1 stay as they are, and 0.8.2's are the first without these
+  advisories.
+
 ### Fixed
 
 - **httpd: an answer written before the request was all read is no

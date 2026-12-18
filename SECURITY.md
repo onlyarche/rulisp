@@ -86,9 +86,9 @@ It does not bound:
   budget for a guest, **not isolation from the host** — the crash-
   isolation bullet above applies to it as to every crate
 - host memory beyond the number: about three times the memory limit is
-  resident per live instance (memory, table, captured output) — and the
-  number has to admit the module at all: one built by Rust asks for
-  1.1 MiB of memory before it runs
+  resident per live instance (memory, table, captured output) and up to
+  8 MB of interpreter stack — and the number has to admit the module at
+  all: one built by Rust asks for 1.1 MiB of memory before it runs
 - numbers you set too high: both are taken as given, up to 2^64−1. Fuel
   there is an unmetered run in all but name, and its host-call budget is
   as long. A memory limit there leaves wasm32's own ceiling: a guest

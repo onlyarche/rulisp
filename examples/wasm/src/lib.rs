@@ -817,12 +817,12 @@ impl Wasi {
     /// waiting on a server does, and is given as long.
     ///
     /// What the numbers do not bound: resident host memory reaches about
-    /// three times MEMORY-LIMIT (memory, table, captured output); the time
-    /// to read and validate the module file, linear in its size and the
-    /// caller's to choose; a filesystem that is itself slow; and, as for
-    /// every crate, a bug in wasmi or in this glue — the sandbox is a
-    /// budget for a guest, not isolation from the host. The guest sees the
-    /// real clocks and real entropy.
+    /// three times MEMORY-LIMIT (memory, table, captured output) and up to
+    /// 8 MB of interpreter stack; the time to read and validate the module
+    /// file, linear in its size and the caller's to choose; a filesystem
+    /// that is itself slow; and, as for every crate, a bug in wasmi or in
+    /// this glue — the sandbox is a budget for a guest, not isolation from
+    /// the host. The guest sees the real clocks and real entropy.
     #[rulisp(constructor)]
     pub fn load(path: &str, fuel: u64, memory_limit: u64) -> Result<Wasi, WasmError> {
         if fuel == 0 {
