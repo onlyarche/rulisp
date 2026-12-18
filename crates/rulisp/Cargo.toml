@@ -16,3 +16,11 @@ rulisp-runtime = { path = "../rulisp-runtime", version = "0.8.1" }
 
 [dev-dependencies]
 trybuild = "1"
+
+[lints.clippy]
+# CbArgsFor's &str impl names 'call and 'decl: that the two lifetimes
+# differ is what the trait is for
+needless_lifetimes = "allow"
+# Callback's marker is one tuple on purpose: the raw pointer makes it
+# !Send/!Sync, &'a () pins it to the call, fn(A) -> R types it
+type_complexity = "allow"

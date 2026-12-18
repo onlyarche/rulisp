@@ -281,6 +281,23 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   A newer version comes only by a deliberate commit, when a cycle opens
   or when stable's rustdoc JSON leaves the formats the pinned version
   reads (docs/releasing.md step 9; decided on 2026-12-18).
+- **Clippy runs in CI on a pinned toolchain, and gates the release.**
+  Nothing checked the Rust of the crates and the examples for lints. The
+  `cargo tests` job, which a release requires green, now ends by
+  installing Rust 1.100.1 with clippy and running clippy over every
+  crate and target of the workspace with `-D warnings`, so a warning
+  fails the job. The toolchain is pinned so that a new stable's lints
+  cannot turn the job red with no commit; the pin moves only by a
+  deliberate commit (docs/releasing.md step 9), and the job's other
+  steps stay on `stable`. The first pass found 11 warnings, none of them
+  a bug: each marks code that is as intended — the borrowing helpers'
+  explicit lifetimes, which BOUNDARY §4 quotes, for one — and is allowed
+  in a `[lints.clippy]` table at the end of its package's Cargo.toml,
+  with the reason beside it; the tables of `rulisp` and `rulisp-runtime`
+  ship in their published manifests. No code, public item or behaviour
+  changes. rustfmt is not adopted in this release: its first pass would
+  reformat 10 files and move about 99 rows of the registers that cite
+  source lines (decided on 2026-12-18).
 
 ## 0.8.1 — 2026-11-24
 

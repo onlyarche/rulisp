@@ -11,3 +11,8 @@ keywords = ["lisp", "common-lisp", "ffi"]
 categories = ["development-tools::ffi"]
 
 [dependencies]
+
+[lints.clippy]
+# str_arg, slice_arg, bytes_arg and handle_ref spell out the 'a that ties
+# each borrow to the ShimFrame (BOUNDARY §4, retention layer 2)
+needless_lifetimes = "allow"

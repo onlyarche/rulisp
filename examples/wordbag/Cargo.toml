@@ -17,3 +17,11 @@ alt-greeting = []
 
 [dependencies]
 rulisp = { path = "../../crates/rulisp" }
+
+[lints.clippy]
+# `new` is the Lisp constructor make-word-bag and `len` the export
+# word-bag-len. A Default impl or an is_empty would be Rust API with no
+# caller, and an is_empty in the export impl would be an export the
+# oracle's manifest lacks (tests/golden/wordbag.manifest.sexp)
+new_without_default = "allow"
+len_without_is_empty = "allow"

@@ -34,3 +34,8 @@ hyper-util = { version = "0.1", features = [
 ] }
 tower-service = "0.3"
 tokio-util = { version = "0.7", default-features = false, features = ["io"] }
+
+[lints.clippy]
+# Svc::push hands a refused request back by value, Err(Parked), to its one
+# caller, which answers 503; a Box would only add an allocation there
+result_large_err = "allow"

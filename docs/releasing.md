@@ -129,7 +129,14 @@ worked; each has a check, so a slip is caught before the next step.
    `N checks: N pass, M skip` line. Bump it when a cycle opens, here,
    or when stable's rustdoc JSON leaves the formats the pinned version
    reads, which fails the gate loudly (`unsupported rustdoc format`)
-   instead of passing it. ROADMAP's section for the next cycle says the
+   instead of passing it. The clippy step at the end of the same job
+   runs a pinned toolchain, `toolchain: '1.100.1'` and `cargo +1.100.1`
+   (two sites, moved together), so a new stable's lints cannot turn the
+   job red with no commit. That pin, too, moves only by a deliberate
+   commit, one that settles what the newer clippy reports, in the code
+   or as an allow with its reason in the manifest's `[lints.clippy]`.
+   A lockfile update whose crates need a newer rustc fails the step
+   until the pin moves. ROADMAP's section for the next cycle says the
    cycle is open.
 
 **Yanking.** A release found unsound is yanked from crates.io
