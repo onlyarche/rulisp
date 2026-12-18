@@ -88,6 +88,6 @@ Verified today against the tree (read-only): `.github/workflows/ci.yml` contains
 
 ## Start here
 
-**Task:** item 1. Files: `/home/arche/devel/lisper/rulisp/Makefile` (parameterize `test-fetch` at :23-25 on `LISP ?= $(SBCL)` or add `test-fetch-ccl`), `/home/arche/devel/lisper/rulisp/.github/workflows/ci.yml` (a `run: make test-fetch` step after `make test-m4` at :36 in `SBCL / Linux x86-64 (required)`, and `make test-fetch-ccl CCL=…` after :54 in `CCL / Linux x86-64 (required)`; a `continue-on-error: true` step after :68 in macOS), `/home/arche/devel/lisper/rulisp/BOUNDARY.md` (§12 rows at :332, :336, :361 gain the job names; :361's trailing cell fixed now, since the row is being touched).
+**Task:** item 1. Files: `Makefile` (parameterize `test-fetch` at :23-25 on `LISP ?= $(SBCL)` or add `test-fetch-ccl`), `.github/workflows/ci.yml` (a `run: make test-fetch` step after `make test-m4` at :36 in `SBCL / Linux x86-64 (required)`, and `make test-fetch-ccl CCL=…` after :54 in `CCL / Linux x86-64 (required)`; a `continue-on-error: true` step after :68 in macOS), `BOUNDARY.md` (§12 rows at :332, :336, :361 gain the job names; :361's trailing cell fixed now, since the row is being touched).
 
 **Failing-first check:** `grep -n fetch .github/workflows/ci.yml` exits 1 before the change; after it, the two required Linux jobs print the `:rulisp-fetch` summary with `Fail: 0`. Run `make test-fetch` locally first; if any of the 23 tests is red on CCL (it has only ever run under `sbcl`), that is the first finding of the cycle, not a reason to skip the job.

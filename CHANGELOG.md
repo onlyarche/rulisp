@@ -342,6 +342,22 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   call after a full GC in 5 runs of 5. README's ECL notes, BOUNDARY §7
   and §12 and docs/distribution.md say so. No code changes: a guard is
   left for a later version (decided on 2026-12-18).
+- **The design plans name files from the repository root, and mark the
+  command a checkout cannot run.** Four lines of the v0.5 to v0.8 plans
+  in docs/design wrote 25 file paths as absolute paths on the
+  maintainer's machine, which mean nothing in any other checkout; they
+  now start at the repository's root, and the 17 files they name all
+  exist. The v0.8 plan gives item 6's failing-first command twice; it
+  loads a probe from the panel's working directory, kept beside the
+  repository and not in it, so both places now say that it does not
+  run from a checkout and name the test that replaced the probe,
+  `v08.load-crate-on-a-directory-is-refused`. The v0.7 plan now says
+  its panel's scratch directory was not kept. Each edit is inside a
+  line, so every line keeps its number and the citations into the
+  plans stand. This is tidying, not a privacy fix: the user name in
+  those paths is in LICENSE, lisp/rulisp.asd and every commit, and the
+  tags v0.5.0 to v0.8.1 and the 0.8.0 archive Ultralisp serves keep the
+  old lines (decided on 2026-12-18).
 
 ## 0.8.1 — 2026-11-24
 
