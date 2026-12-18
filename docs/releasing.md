@@ -123,8 +123,14 @@ worked; each has a check, so a slip is caught before the next step.
    commit, when the maintainer makes one, would set `major` for its one
    push (docs/design/v10-plan.md §2 step 4), and the commit that opens
    1.1 would set `minor` once crates.io serves 1.0.0 — the release the
-   gate then compares against. ROADMAP's section for the next cycle
-   says the cycle is open.
+   gate then compares against. The gate's `version:` pins
+   cargo-semver-checks itself, and only a deliberate commit moves it,
+   one whose run log shows the new version and each crate's
+   `N checks: N pass, M skip` line. Bump it when a cycle opens, here,
+   or when stable's rustdoc JSON leaves the formats the pinned version
+   reads, which fails the gate loudly (`unsupported rustdoc format`)
+   instead of passing it. ROADMAP's section for the next cycle says the
+   cycle is open.
 
 **Yanking.** A release found unsound is yanked from crates.io
 (`cargo yank --vers X.Y.Z -p <crate>`, all three crates) and the GitHub

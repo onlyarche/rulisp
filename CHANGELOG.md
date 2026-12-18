@@ -268,6 +268,19 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   the budget for WASI calls at 31.2 s. Nothing in the code changes: the
   fuel stays a required argument with no default, and values up to
   2^64−1 are still taken as given (decided on 2026-12-18).
+- **The Rust API gate runs a pinned cargo-semver-checks, 0.52.0.**
+  Pinning the action by commit (above) fixed the action's code, not the
+  tool it installs: each run fetched the newest cargo-semver-checks
+  release, so the gate's lints, and even which crates it checked, could
+  change with no commit. On 2026-11-24 it ran 0.51.0, which checked
+  `rulisp` and `rulisp-runtime` (229 checks each) and, silently, not
+  `rulisp-macros`; every run since 2026-12-03 has run 0.52.0, which
+  checks all three (235 checks each). The step now gives the action
+  `version: '0.52.0'`: it installs that release and fails the step
+  unless the binary reports that version. The toolchain stays `stable`.
+  A newer version comes only by a deliberate commit, when a cycle opens
+  or when stable's rustdoc JSON leaves the formats the pinned version
+  reads (docs/releasing.md step 9; decided on 2026-12-18).
 
 ## 0.8.1 — 2026-11-24
 
