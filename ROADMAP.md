@@ -15,9 +15,13 @@ stays the description of that commit.
 The cycle is open (opened on 2026-12-22, the day 0.8.2 shipped). A
 minor (docs/stability.md §2): the Rust API and the Lisp API may break,
 each break named in CHANGELOG with its migration, and the Rust API
-gate runs as a `minor` against crates.io 0.8.2. Its gates compare
-against v0.8.2 — the Makefile's `PREV`, ci.yml's compat step and both
-`gh release download` lines. No item is planned yet: the maintainer
+gate runs as a `minor` against crates.io 0.8.2. As a `minor` the gate
+passes an added item and fails a break (docs/design/v10-plan.md
+measured a rename failing), so how it treats a break this cycle means
+to make in a public item, D2's fix in `HandleType` for one, is decided
+before that commit; it does not see what a macro refuses. Its gates
+compare against v0.8.2 — the Makefile's `PREV`, ci.yml's compat step
+and both `gh release download` lines. No item is planned yet: the maintainer
 writes the plan. Decided for it already: refusing at compile time the
 `async fn` exports that still build, those with a `()` result (v0.8.2
 item 24), and telling handle types apart by type rather than by name,
