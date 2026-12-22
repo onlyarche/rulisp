@@ -10,25 +10,57 @@ date and no open cycle: it is the release the maintainer makes when
 they judge the project complete (said 2026-12-03). Until then the plan
 stays the description of that commit.
 
-## v0.9.0 — a minor, its plan not yet written (next)
+## v0.9.0 — sound handles, and the second round of vocabulary (next)
 
-The cycle is open (opened on 2026-12-22, the day 0.8.2 shipped). A
-minor (docs/stability.md §2): the Rust API and the Lisp API may break,
-each break named in CHANGELOG with its migration, and the Rust API
-gate runs as a `minor` against crates.io 0.8.2. As a `minor` the gate
-passes an added item and fails a break (docs/design/v10-plan.md
-measured a rename failing), so how it treats a break this cycle means
-to make in a public item, D2's fix in `HandleType` for one, is decided
-before that commit; it does not see what a macro refuses. Its gates
-compare against v0.8.2 — the Makefile's `PREV`, ci.yml's compat step
-and both `gh release download` lines. No item is planned yet: the maintainer
-writes the plan. Decided for it already: refusing at compile time the
-`async fn` exports that still build, those with a `()` result (v0.8.2
-item 24), and telling handle types apart by type rather than by name,
-a soundness fix, with the releases before it, 0.8.2 included, yanked
-when it ships (v0.8.2 item 12 (u)). Not decided: turning wasmi's
-memory64 off in `wasm:make-wasi` (v0.8.2 item 12 (q)). The feature
-candidates gathered on 2026-12-18 are where the plan starts.
+The cycle is open (1a35674, 2026-12-22, the day 0.8.2 shipped); the
+maintainer settled this plan the same day. Two things in one minor
+(docs/stability.md §2): the known hole in handle identity is closed, and
+a glue crate can write, as they are, the signatures the 0.7 and 0.8
+flagships had to bend. `:schema` stays 1, the ABI stays 1, no Lisp API
+export moves, and the manifest of a crate that uses nothing new stays
+byte-identical. Each new shape is a type token, not a key, and a loader
+that does not know a token refuses the crate with `manifest-error`; a
+bump is for a key an old loader would ignore (BOUNDARY §11).
+
+The gates compare against v0.8.2 — the Makefile's `PREV`, ci.yml's compat
+step and both `gh release download` lines — and the Rust API gate runs
+as a `minor`, which passes an added item and fails a break
+(docs/design/v10-plan.md measured a rename failing). Decided: it stays
+`minor`; if item 1 breaks a public item on purpose, exactly the lints
+that break trips are allowed, each with its reason, and the allowance
+goes when the next cycle opens. The gate does not see what a macro
+refuses or renames: trybuild and the CHANGELOG carry items 2 and 3.
+
+The designs below are read from the source, not compiled; an item may
+change its mechanism, not its acceptance. In order:
+
+1. ☐ **Handle types told apart by type** (M; soundness, v0.8.2 item 12 (u)). The loader picks a handle's class by `RUST_NAME` (lisp/src/crate.lisp:388-394), so a value of one type can be used, and freed, as another, from safe Rust. Four routes: a `HandleType` implemented by hand; another crate's handle type of the same name in a constructor result or a `&T` parameter; `HandleMeta` or `FnMeta` written by hand (their fields are pub, crates/rulisp-runtime/src/meta.rs:46-73); another crate's metadata listed again in `module!`. Design to try first: each export emits a hidden witness naming its handle types, and `module!` checks at compile time that each is one of its listed types; metadata is built only by generated code. An unlisted handle type is refused at load today, so this breaks no sound crate. `HandleType` becomes `unsafe` or sealed only if that does not close every route. Acceptance: one compile-fail case per route (the foreign ones need a second crate), every handle position covered; `fx.golden-manifest`, `manifest_matches_golden`, `make test-m2` and `make compat` unmoved; an adversarial review as soon as it lands, before item 2. BOUNDARY §5 and its §12 row, SECURITY.md's "Known, and not yet fixed", `HandleType`'s rustdoc and README then say it is closed.
+2. ☐ **`async fn` exports are refused** (S; v0.8.2 item 24). One with a `()` result builds today, its call returns NIL and its body never runs; an async `on_dump` hook never runs either. One rulisp-worded compile error for every async export, naming the way out (a runtime in a handle, polled with capped waits). Acceptance: trybuild cases for a free fn and a method; docs/quickstart.md §5 and its register row; a CHANGELOG break entry.
+3. ☐ **`#[rulisp::export(name = "…")]` names the export** (S). Both attribute macros drop their arguments unread today, so `name` is ignored without a word and the Lisp name still comes from the Rust one. On a free fn it becomes the Lisp name; on a method, `#[rulisp(name = "…")]` does the same, as it already does beside `constructor`. The C symbol stays derived from the Rust name, and the name passes the check a constructor's does. What has no meaning is a compile error: an unknown key, a `name` on a whole `impl`, any argument to `#[rulisp::handle]`. A break for a crate that already wrote the argument: its export is renamed to what it asked for, and the CHANGELOG says so. Acceptance: a renamed fn and method called from Lisp on the three hosts, a duplicate name refused at load, trybuild cases for each refusal.
+4. ☐ **ECL: callbacks under the bytecodes compiler are refused at load** (S; v0.8.2 item 22's candidate). After `(ext:install-bytecodes-compiler)` a crate with callbacks loads, and its trampolines crash after a GC. `%define-callback-trampoline` refuses only a failed `compile-file`; it is to signal when the result is not native code. How to tell is the first thing to probe. Acceptance: a test on ECL that switches the compiler and expects the condition; a crate without callbacks still loads there; README, BOUNDARY §7 and docs/distribution.md follow.
+5. ☐ **The ground for new tokens** (S, before 6). A fixture crate of its own, since wordbag must stay identical to the hand-written oracle; a `make compat` step that hands v0.8.2's loader each new token and expects `manifest-error`; docs/stability.md §7 and BOUNDARY §11 say that a token needs no `:schema` bump.
+6. ☐ **Optional handles** (M, after 1). `Option<Handle>` from a constructor and `Option<&Handle>` as a parameter, NIL for None, under item 1's check. Proof: httpd gives the next request or NIL in one call, where `server-wait` and `take-request` are two; both stay.
+7. ☐ **Lists of strings** (M). `(:vec :string)` for `Vec<String>` results and `&[&str]` parameters; the wire is written in BOUNDARY §4, and each returned string is freed through the crate's dealloc. Settled before the code: the Lisp type of the result, and what a non-string element signals. Proof: WASI's arguments and environment, `wasm-exports`; a benchmark row.
+8. ☐ **Callbacks that return a value, and callbacks of any arity** (M + S). Scalars and bool come back to Rust, by an out-pointer that exists only for a non-`()` result, so today's callbacks keep their wire; a value that does not convert is `Err(CallbackError)`. `.call` works for zero and several arguments, which the macro and the loader accept today and nothing can call. The present impls stay and new ones are added beside them. Proof: a wasm host import written in Lisp that answers its guest; borrowed and stored callbacks on three hosts, foreign threads on SBCL and CCL.
+9. ☐ **Owned and wider parameters** (S). `usize` and `isize` in both directions, carried as `:u64` and `:i64` with a checked conversion in the shim; `String` and `Vec<T>` parameters, copied there. No token, no loader change. README's example loses its `as u64`.
+10. ☐ **Several return values** (M). A tuple result is `(values …)`, as a `:result` token and never a key: an old loader would ignore a key, pass no out-pointers, and let the shim write through them. Settled before the code: which elements are allowed, and `Result<(A, B), E>`. Proof: a WASI run's exit code, stdout and stderr in one call.
+11. ☐ **The pages say what the vocabulary does** (S, last). The limits that remain, and patterns for what is still missing. The rustdoc table offers callbacks of several arguments that cannot be called today, and the refusal text's "Option of these" is wider than the truth. `unsafe fn` exports stay allowed, for compatibility (decided on 2026-12-22), and the rustdoc and the quickstart say what that means: Lisp sees a plain function, so the condition is checked in Rust or the fn is wrapped in a safe one.
+12. ☐ **Close the cycle** (S). The review of the cycle's diff, the release by docs/releasing.md, then the yank of 0.8.2's three crates (item 1) and a line on its Release notes.
+
+If the plan runs ahead: several borrowed callbacks in one export (S,
+with 8), and `CallbackError` in the prelude (S). Budget 5 M + 8 S. Cut
+order if it runs long: 10, the arity half of 8, 9, the rest of 8, 7, 6;
+5 shrinks with them. Items 1 to 4, the limits in 11, and 12 are not cut.
+Item 1 comes first so that it can ship alone: if a crate on crates.io
+comes to depend on rulisp, or the hole is reported, 1 to 3 ship at once
+as 0.9.0 and the vocabulary moves to 0.10.0.
+
+Not in 0.9.0: memory64 stays on in `wasm:make-wasi`, since the limits are
+the caller's choice and SECURITY.md says so (decided on 2026-12-22, by
+the rule that left the WASI limits uncapped); keyword defaults and error
+kinds, which wait for a later minor; a new flagship example. What touches
+only examples, documents or tools (wasmi 2.0, streaming in httpd,
+redirects in fetch) needs no minor and can go in a 0.9.x patch.
 
 ## v0.8.2 — the carried backlog, the part that needs no decision
 
@@ -135,9 +167,9 @@ build, those with a `()` result (item 24; the unsound one, an `async`
 constructor, stopped building in item 12 (s)); telling handle types
 apart by type rather than by name, as a soundness fix, with the
 releases before it yanked then (item 12 (u)); and the feature
-candidates gathered on 2026-12-18. Not decided: turning wasmi's
-memory64 off in `wasm:make-wasi`, which would refuse modules that load
-today (item 12 (q)). Still waiting on a maintainer
+candidates gathered on 2026-12-18. Turning wasmi's memory64 off in
+`wasm:make-wasi` would refuse modules that load today (item 12 (q)); it
+stays on, decided on 2026-12-22 (v0.9.0). Still waiting on a maintainer
 decision: checksums for the release blobs, and protection rules for
 main and the `v*` tags. What belongs to a 1.0 freeze, unscheduled: the
 text of the 1.x contract, re-measuring docs/design/v10-plan.md on the
@@ -973,9 +1005,10 @@ constructor demand case appears, and then as an OPT-IN attribute
 
 - Tagged enums / richer value types (UniFFI-style semantics without the
   per-call serialization cost).
-- Multiple return values mapped to CL `(values ...)`.
+- Multiple return values mapped to CL `(values ...)` (v0.9.0 item 10).
 - What the 0.7 flagship would have used, had it existed (each a new type
-  token, so `:schema` 2 and additive in 1.x — the flagship needed none):
+  token, additive, with no `:schema` bump: v0.9.0 takes all but the
+  trap payload — the flagship needed none):
   `(:vec :string)` for argument lists, environments and export names
   (`wasi-arg` is one call per item, `wasm-exports` is comma-joined); a
   structured trap payload, kind and exit code in one condition, instead
@@ -983,8 +1016,8 @@ constructor demand case appears, and then as an OPT-IN attribute
   code, stdout, stderr); a stored callback that returns a value to the
   guest — host functions implemented in Lisp with results.
 - What the 0.8 flagship would have used (docs/design/v08-plan.md item 2,
-  "Findings for 1.x"; new type tokens again, so `:schema` 2 and additive
-  in 1.x — the server needed none): `(:option (:handle …))` as a result,
+  "Findings for 1.x"; new type tokens again, and v0.9.0 takes all but the
+  record type — the server needed none): `(:option (:handle …))` as a result,
   "the next request or NIL" in one call where `httpd:server-wait` and
   `httpd:take-request` are two; `(:vec :string)` for header names, query
   parameters and route captures, where the CRLF header block is 0.8's
