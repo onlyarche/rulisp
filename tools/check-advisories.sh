@@ -21,8 +21,10 @@
 # features, whether the affected function is called — is a judgment this
 # script cannot make, and a package no asset compiles is fixed by the
 # same targeted `cargo update -p` as one an asset does (0.8.2 moved
-# three such along with the rest, and left nothing to allow). Needs curl
-# and jq. POSIX sh.
+# three such along with the rest, and left nothing to allow). A record
+# that names no fixed version (such as an unmaintained notice) has no
+# update to make: it is still listed, and the maintainer decides it
+# before the tag (docs/releasing.md step 4). Needs curl and jq. POSIX sh.
 set -e
 TOOLS=$(dirname "$0")
 LOCK=${1:-$TOOLS/../Cargo.lock}

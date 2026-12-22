@@ -31,6 +31,17 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   cycle's review. With this release the three crates' versions 0.3.0
   to 0.8.1 are yanked from crates.io (docs/releasing.md, "Yanking");
   depend on 0.8.2 or later.
+- **Known, and not fixed in this release: handle types are told apart
+  by name.** The manifest names a handle type by its `RUST_NAME`, and
+  the loader makes one class per name, so a glue crate whose
+  signatures use two handle types of one name (from two modules or
+  crates), or a `HandleType` implemented by hand, gets one type's
+  shims called on the other's memory, from safe Rust — in every
+  release, this one included. Closing it changes the Rust API, so it
+  is planned for 0.9.0, as a soundness fix. Until then give each
+  handle type its own name, list it in `rulisp::module!`, and
+  implement `HandleType` only with `#[rulisp::handle]` (BOUNDARY.md
+  §5, SECURITY.md).
 - **The wasm asset is built on wasmi 0.51.5, past CVE-2025-66627.** The
   wasm asset of every release from 0.4.0 to 0.8.1 (on three hosts
   through 0.6.0, four since 0.7.0) is built on wasmi 0.50.0, which has
@@ -231,7 +242,10 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   counts; there is no allow-list.
   docs/releasing.md step 4 runs it before the push and says what a hit
   means: it is fixed in that release, by a targeted `cargo update -p`
-  or in the example's manifest. .github/workflows/advisories.yml runs
+  or in the example's manifest, and a record that names no fixed
+  version, such as an unmaintained notice, is decided by the maintainer
+  before the tag: the dependency replaced, or what it means for each
+  asset written in ROADMAP. .github/workflows/advisories.yml runs
   it every Monday and on demand; a red run there holds up no release,
   as the release job's gate reads only ci.yml's runs. SECURITY.md's
   "Supported versions" states the policy: the assets are builds of the

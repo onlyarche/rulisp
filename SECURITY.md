@@ -39,6 +39,16 @@ the documented API can reach memory unsafety:
   audit for these)
 - loading an untrusted `.so`, which is equivalent to running untrusted code
 
+**Known, and not yet fixed** — in scope, and open in every release so
+far, 0.8.2 included: the loader tells handle types apart by the name
+the manifest gives them, so a glue crate whose signatures use two
+handle types of one name (from two modules or crates), or a
+`HandleType` implemented by hand, gets one type's shims called on the
+other's memory, from safe Rust. Closing it changes the Rust API, so it
+is planned for 0.9.0. Until then give each handle type its own name,
+list it in `rulisp::module!`, and implement `HandleType` only with
+`#[rulisp::handle]` (BOUNDARY.md §5).
+
 If you want to run untrusted logic in-process, `examples/wasm` shows the
 supported approach: the WASI sandbox, `wasm:make-wasi` (since 0.7).
 `wasm:make-wasm`, the plain module runner, is for modules you trust: it
@@ -301,9 +311,12 @@ proc-macro2, quote, syn and unicode-ident, which run inside the compiler
 with the macros. So nothing on crates.io is yanked for an advisory in an
 asset; it is fixed in the next release. `tools/check-advisories.sh`
 looks for one before each tag (docs/releasing.md step 4) and every week
-in a scheduled workflow. A tag's assets are rebuilt only to replace a
-missing or lost one, from the same `Cargo.lock`: never to change their
-dependencies. The wasm assets of 0.4.0 to 0.8.1 carry wasmi 0.50.0
-(CVE-2025-66627), and their fetch assets carry advisories in rustls,
-rustls-webpki, webpki-roots and h2 (CHANGELOG, 0.8.2): use 0.8.2's or a
-later release's, or build from source.
+in a scheduled workflow. A record that names no fixed version, such as
+an unmaintained notice, has no update to fix it: the maintainer decides
+it before the tag, by replacing the dependency or by writing in
+ROADMAP.md what it means for each asset. A tag's assets are rebuilt
+only to replace a missing or lost one, from the same `Cargo.lock`: never
+to change their dependencies. The wasm assets of 0.4.0 to 0.8.1 carry
+wasmi 0.50.0 (CVE-2025-66627), and their fetch assets carry advisories
+in rustls, rustls-webpki, webpki-roots and h2 (CHANGELOG, 0.8.2): use
+0.8.2's or a later release's, or build from source.

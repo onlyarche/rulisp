@@ -105,9 +105,9 @@ impl From<CallbackError> for Error {
     }
 }
 
-/// Implemented by `#[rulisp::handle]` types. Carries the names the macros
-/// and the manifest agree on; also what makes `&T` parameters type-check as
-/// handle parameters.
+/// Implemented by `#[rulisp::handle]` types, and only by them: the loader tells handle types apart
+/// by `RUST_NAME`, so a hand-written impl or two handle types of one name is unsound (BOUNDARY.md §5).
+/// Carries the names the macros and the manifest agree on; makes `&T` parameters type-check as handles.
 pub trait HandleType: Send + Sync + 'static {
     /// The Rust type name as it appears in the manifest (`"WordBag"`).
     const RUST_NAME: &'static str;
