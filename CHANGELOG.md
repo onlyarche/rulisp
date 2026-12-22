@@ -9,6 +9,28 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
 
 ### Security
 
+- **Soundness: a constructor's value is boxed as the type its signature
+  names, so an `async` constructor no longer compiles; 0.3.0 to 0.8.1
+  are yanked.** `#[rulisp::export]` accepted
+  `#[rulisp(constructor)] pub async fn new() -> Self` without a warning.
+  The call's value is the future, and the shim boxed it as the handle,
+  so a method call, `rulisp:free` or the finalizer then took the
+  future's memory for the handle type: undefined behaviour from safe
+  Rust, in every release from 0.3.0 to 0.8.1 (0.1.0 to 0.2.1 are yanked
+  already, for issue #1). The same shim trusted the `Result` it read
+  off the signature: behind an alias that swaps `Result`'s parameters,
+  a constructor declared to make a `B` boxed an `A`. A constructor's
+  shim now binds the value to the handle type the manifest names (a
+  bare `Self` read as the impl's type) before boxing it, and both fail
+  to build with rustc's `mismatched types`, `expected Counter, found
+  future` and `expected B, found A` (trybuild
+  `crates/rulisp/tests/ui/async_ctor.rs` and `ctor_result_alias.rs`).
+  What stops compiling is a constructor whose value is not its declared
+  type: one in `impl A` that returns another handle type `B` builds as
+  before, and the manifest and the C ABI do not change. Found by the
+  cycle's review. With this release the three crates' versions 0.3.0
+  to 0.8.1 are yanked from crates.io (docs/releasing.md, "Yanking");
+  depend on 0.8.2 or later.
 - **The wasm asset is built on wasmi 0.51.5, past CVE-2025-66627.** The
   wasm asset of every release from 0.4.0 to 0.8.1 (on three hosts
   through 0.6.0, four since 0.7.0) is built on wasmi 0.50.0, which has
@@ -398,9 +420,12 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   `#[rulisp::export]` does not refuse one yet: with a `()` result it
   compiles and loads without a warning, and a call returns NIL without
   running the body, because the future is dropped unpolled; any other
-  result fails to build with rustc's `expected …, found future`. Checked
-  on 2026-12-18 with a scratch crate on SBCL 2.6.11. Refusing it at
-  compile time changes what compiles, so that waits for 0.9.0.
+  result fails to build with rustc's `mismatched types` — a
+  constructor's since this release (Security, above). Checked on
+  2026-12-18 and 2026-12-22 with scratch crates, on SBCL 2.6.11. The
+  page's way out is a runtime in a handle that Lisp polls with capped
+  waits, as examples/fetch does. Refusing the `()` case changes what
+  compiles, and that code is sound, so it waits for 0.9.0.
 
 ## 0.8.1 — 2026-11-24
 

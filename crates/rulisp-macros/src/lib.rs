@@ -681,9 +681,9 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
                 }
             },
         ),
-        RTy::Handle(_) => (
+        RTy::Handle(p) => ( // box only the type the manifest names: an async constructor's future is not it
             quote! { out: *mut *mut ::std::ffi::c_void, },
-            quote! { unsafe { *out = ::rulisp::runtime::handle_new(__v) }; },
+            { let d = match &f.call { CallKind::Ctor { self_ty, .. } if p.is_ident("Self") => quote! { #self_ty }, _ => quote! { #p } }; quote! { let __v: #d = __v; unsafe { *out = ::rulisp::runtime::handle_new(__v) }; } },
         ),
         RTy::VecScalar { ty, .. } => (
             quote! { out_ptr: *mut *mut #ty, out_len: *mut usize, },

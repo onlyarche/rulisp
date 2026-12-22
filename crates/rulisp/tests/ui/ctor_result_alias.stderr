@@ -1,0 +1,10 @@
+error[E0308]: mismatched types
+  --> tests/ui/ctor_result_alias.rs:28:1
+   |
+28 | #[rulisp::export]
+   | ^^^^^^^^^^^^^^^^^ expected `B`, found `A`
+...
+31 |     pub fn new() -> Result<B, A> {
+   |                            - expected due to this
+   |
+   = note: this error originates in the attribute macro `rulisp::export` (in Nightly builds, run with -Z macro-backtrace for more info)

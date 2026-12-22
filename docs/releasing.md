@@ -85,6 +85,12 @@ worked; each has a check, so a slip is caught before the next step.
    cargo publish -p rulisp
    ```
 
+   When this release fixes a hole that makes earlier ones unsound, yank
+   those now, once the three uploads are indexed (Yanking, below), and
+   check each crate:
+   `curl -s -A 'release-check' https://crates.io/api/v1/crates/<crate>/versions | jq -r '.versions[] | "\(.num) \(.yanked)"'`
+   must print `true` beside every version yanked.
+
 6. **Tag, and push the tag.** `git tag vX.Y.Z && git push origin vX.Y.Z`.
    The tag push runs `.github/workflows/blobs.yml`: release-profile builds
    of four of the examples (wordbag, rx, wasm, fetch; httpd ships as
@@ -144,6 +150,10 @@ worked; each has a check, so a slip is caught before the next step.
    the cycle is open.
 
 **Yanking.** A release found unsound is yanked from crates.io
-(`cargo yank --vers X.Y.Z -p <crate>`, all three crates) and the GitHub
-Release notes say so; the tag stays. 0.1.0–0.2.1 were yanked this way
-after issue #1 (see CHANGELOG 0.3.0).
+(`cargo yank <crate>@X.Y.Z`, all three crates) once the release that
+fixes it is published (step 5), and the GitHub Release notes say so —
+with gh 2.4.0, which has no `gh release edit`,
+`gh api -X PATCH repos/onlyarche/rulisp/releases/<id> -F body=@notes.md`;
+the tag stays. 0.1.0–0.2.1 were yanked this way after issue #1
+(see CHANGELOG 0.3.0), and 0.3.0–0.8.1 are yanked with 0.8.2, for the
+`async` constructor (see CHANGELOG 0.8.2).

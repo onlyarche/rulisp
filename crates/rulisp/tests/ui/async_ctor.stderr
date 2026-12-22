@@ -1,0 +1,9 @@
+error[E0308]: mismatched types
+  --> tests/ui/async_ctor.rs:13:1
+   |
+13 | #[rulisp::export]
+   | ^^^^^^^^^^^^^^^^^ expected `Counter`, found future
+14 | impl Counter {
+   |      ------- expected due to this
+   |
+   = note: this error originates in the attribute macro `rulisp::export` (in Nightly builds, run with -Z macro-backtrace for more info)

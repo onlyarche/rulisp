@@ -190,11 +190,12 @@ for what it does not have:
   concurrent calls on one handle are part of the thread contract.
 - **`async fn`** — not an export, and not yet refused: with a `()`
   result `#[rulisp::export]` compiles and loads, and a call returns NIL
-  without running the body (the future is dropped, never polled); with
-  any other result the build fails with rustc's `expected …, found
-  future`. Do the async work inside a plain export (block on it there),
-  or keep a runtime in a handle as `examples/fetch` does. A compile-time
-  refusal is planned for 0.9.0.
+  without running the body (the future is dropped, never polled). Any
+  other result fails to build with rustc's `mismatched types`
+  (`expected i64, found future` and its kin). Keep a runtime in a
+  handle instead, as `examples/fetch` does: one export starts the work,
+  another waits at most a capped time, and Lisp loops on it
+  (BOUNDARY.md §7). A compile-time refusal is planned for 0.9.0.
 
 When NOT to use rulisp: if you need crash isolation (a misbehaving native
 library must not be able to take the Lisp image down), run the Rust side
