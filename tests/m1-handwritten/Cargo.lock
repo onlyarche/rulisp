@@ -22,7 +22,7 @@ dependencies = [
 
 [[package]]
 name = "rulisp"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "rulisp-macros",
  "rulisp-runtime",
@@ -30,7 +30,7 @@ dependencies = [
 
 [[package]]
 name = "rulisp-macros"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -39,7 +39,7 @@ dependencies = [
 
 [[package]]
 name = "rulisp-runtime"
-version = "0.8.1"
+version = "0.8.2"
 
 [[package]]
 name = "syn"

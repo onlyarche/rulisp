@@ -5,7 +5,31 @@ Notable changes per release. Versions are shared by the Rust crates
 system. The C ABI has its own version, checked at load time: **ABI 1 since
 0.1.0, unbroken** — every type added since is wire-additive.
 
-## Unreleased (0.8.2 development)
+## 0.8.2 — 2026-12-22
+
+**Surfaces this cycle.** A patch, with one soundness fix (docs/stability.md
+§1 and §4). *Lisp API*: the golden's 47 rows and `lisp/src/package.lisp`
+are byte-identical to v0.8.1 (`git diff --quiet v0.8.1 HEAD --` both;
+`make compat PREV=v0.8.1`: API-SUBSET-OK); `invalid-argument-function-name`
+names the function for a refused octet sequence or `:vec` element, where
+0.8.1 gave NIL, through internal helpers only. *Rust API*: no item added,
+removed or changed — the gate (cargo-semver-checks 0.52.0 against
+crates.io 0.8.1) is set to `patch` for the cycle and passes as one. The
+one move is the soundness fix under Security: a constructor's shim binds
+its value to the handle type the manifest names, so a constructor whose
+value is not that type no longer compiles. For a crate that compiled
+soundly nothing changes: release builds of wordbag and rx are
+byte-identical before and after the fix. The crates' sources otherwise
+differ from 0.8.1 in comments (a `SAFETY:` reason on each `unsafe`
+block), `#![deny(unsafe_op_in_unsafe_fn)]` in rulisp, two
+`[lints.clippy]` tables and `HandleType`'s rustdoc, which names the hole
+still open (Security). *Manifest schema*: unchanged; apart from the
+`:rulisp-version` value, the blobs' manifests differ from 0.8.1's in one
+`:doc` string, wasm's `make-wasi`, and in none in wordbag (its golden has
+no diff), rx or fetch. *ABI*: 1. *The examples*: httpd ends a connection
+with a lingering close; wasm moves to wasmi 0.51.5; Cargo.lock moves the
+assets' dependencies past their advisories; docstrings change, and no
+function is added, renamed or removed.
 
 ### Security
 

@@ -129,7 +129,7 @@ threat model: [SECURITY.md](https://github.com/onlyarche/rulisp/blob/main/SECURI
 
 ## Status
 
-0.8.1. A host is supported exactly when it is a **required** CI job
+0.8.2. A host is supported exactly when it is a **required** CI job
 (docs/stability.md §5); this table is that matrix, each cell the Lisp
 version its job runs, and nothing else is claimed:
 
@@ -159,9 +159,14 @@ natively compiles trampolines to dodge an upstream GC bug we root-caused
 — docs/upstream/ecl-dynamic-callback-gc.md), and foreign-thread stored
 callbacks are unsupported there. After `(ext:install-bytecodes-compiler)` the trampolines compile to bytecodes instead, with no error, and crash after a garbage collection: load crates with callbacks while the C compiler is installed (ECL's default; `(ext:install-c-compiler)` restores it). A trampoline made under the bytecodes compiler stays in the image, as rulisp keeps one per callback shape and reuses it in every later load or reload, so restart the image after switching back.
 
-Versions up to 0.2.1 have a soundness hole (issue #1: an explicit
-`'static` in an export signature could retain a Lisp-owned buffer past
-the call) and are yanked — depend on 0.3.0 or later.
+Versions up to 0.8.1 have a soundness hole and are yanked from
+crates.io — depend on 0.8.2 or later. Up to 0.2.1 an explicit `'static`
+in an export signature could retain a Lisp-owned buffer past the call
+(issue #1); up to 0.8.1 an `async` constructor compiled, and its handle
+was the future (CHANGELOG, 0.8.2). One hole is still open in 0.8.2:
+handle types are told apart by name, so give each its own name, list it
+in `rulisp::module!` and implement `HandleType` only with
+`#[rulisp::handle]` (BOUNDARY.md §5; 0.9.0 is to close it).
 
 Requirements: a Rust toolchain (`cargo`), CFFI-capable Lisp, Quicklisp
 (deps: cffi, babel, trivial-garbage, bordeaux-threads).

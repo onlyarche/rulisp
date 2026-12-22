@@ -10,7 +10,12 @@ date and no open cycle: it is the release the maintainer makes when
 they judge the project complete (said 2026-12-03). Until then the plan
 stays the description of that commit.
 
-## v0.8.2 — the carried backlog, the part that needs no decision (next)
+## v0.8.2 — the carried backlog, the part that needs no decision
+
+**Released as 0.8.2** (2026-12-22): items 1 to 11 and 13 to 24 ✅, none
+cut or carried; item 12 closes once the steps its acceptance lists
+after the publish are done, the yank of 0.3.0 to 0.8.1 and the old
+Release notes. One surface moved, by a soundness fix (item 12 (s)).
 
 A patch (docs/stability.md §2): nothing on the four surfaces moves, save
 one soundness fix (§4; below). No Rust API item is added, removed or
