@@ -1,0 +1,153 @@
+error[E0308]: mismatched types
+  --> tests/ui/scalar_name.rs:18:1
+   |
+18 | #[rulisp::export]
+   | ^^^^^^^^^^^^^^^^^
+   | |
+   | expected `i64`, found `my::i64`
+   | expected due to the type of this binding
+   |
+   = note: `i64` and `my::i64` have similar names, but are actually distinct types
+   = note: one `i64` is a primitive defined by the language
+note: the other `my::i64` is defined in the current crate
+  --> tests/ui/scalar_name.rs:9:5
+   |
+ 9 |     pub struct i64(pub [::core::primitive::u8; 4096]);
+   |     ^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `rulisp::export` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0308]: mismatched types
+  --> tests/ui/scalar_name.rs:23:1
+   |
+23 | #[rulisp::export]
+   | ^^^^^^^^^^^^^^^^^
+   | |
+   | expected `i64`, found `my::i64`
+   | expected due to the type of this binding
+   |
+   = note: `i64` and `my::i64` have similar names, but are actually distinct types
+   = note: one `i64` is a primitive defined by the language
+note: the other `my::i64` is defined in the current crate
+  --> tests/ui/scalar_name.rs:9:5
+   |
+ 9 |     pub struct i64(pub [::core::primitive::u8; 4096]);
+   |     ^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `rulisp::export` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0308]: mismatched types
+  --> tests/ui/scalar_name.rs:28:1
+   |
+28 | #[rulisp::export]
+   | ^^^^^^^^^^^^^^^^^
+   | |
+   | expected `i64`, found `my::i64`
+   | expected due to the type of this binding
+   |
+   = note: `i64` and `my::i64` have similar names, but are actually distinct types
+   = note: one `i64` is a primitive defined by the language
+note: the other `my::i64` is defined in the current crate
+  --> tests/ui/scalar_name.rs:9:5
+   |
+ 9 |     pub struct i64(pub [::core::primitive::u8; 4096]);
+   |     ^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `rulisp::export` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0308]: mismatched types
+  --> tests/ui/scalar_name.rs:33:1
+   |
+33 | #[rulisp::export]
+   | ^^^^^^^^^^^^^^^^^ expected `my::i8`, found `i8`
+34 | pub fn param(_x: my::i8) {}
+   |        ----- arguments to this function are incorrect
+   |
+   = note: `i8` and `my::i8` have similar names, but are actually distinct types
+   = note: one `i8` is a primitive defined by the language
+note: the other `my::i8` is defined in the current crate
+  --> tests/ui/scalar_name.rs:12:5
+   |
+12 |     pub enum i8 {
+   |     ^^^^^^^^^^^
+note: function defined here
+  --> tests/ui/scalar_name.rs:34:8
+   |
+34 | pub fn param(_x: my::i8) {}
+   |        ^^^^^ ----------
+   = note: this error originates in the attribute macro `rulisp::export` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0308]: mismatched types
+  --> tests/ui/scalar_name.rs:36:1
+   |
+36 | #[rulisp::export]
+   | ^^^^^^^^^^^^^^^^^ expected `my::i8`, found `i8`
+37 | pub fn option_param(_x: Option<my::i8>) {}
+   |        ------------ arguments to this function are incorrect
+   |
+   = note: `i8` and `my::i8` have similar names, but are actually distinct types
+   = note: one `i8` is a primitive defined by the language
+note: the other `my::i8` is defined in the current crate
+  --> tests/ui/scalar_name.rs:12:5
+   |
+12 |     pub enum i8 {
+   |     ^^^^^^^^^^^
+note: function defined here
+  --> tests/ui/scalar_name.rs:37:8
+   |
+37 | pub fn option_param(_x: Option<my::i8>) {}
+   |        ^^^^^^^^^^^^ ------------------
+   = note: this error originates in the attribute macro `rulisp::export` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0308]: mismatched types
+  --> tests/ui/scalar_name.rs:39:1
+   |
+39 | #[rulisp::export]
+   | ^^^^^^^^^^^^^^^^^ expected `my::i64`, found `i64`
+40 | pub fn slice_param(_x: &[my::i64]) {}
+   |        ----------- arguments to this function are incorrect
+   |
+   = note: `i64` and `my::i64` have similar names, but are actually distinct types
+   = note: one `i64` is a primitive defined by the language
+note: the other `my::i64` is defined in the current crate
+  --> tests/ui/scalar_name.rs:9:5
+   |
+ 9 |     pub struct i64(pub [::core::primitive::u8; 4096]);
+   |     ^^^^^^^^^^^^^^
+note: function defined here
+  --> tests/ui/scalar_name.rs:40:8
+   |
+40 | pub fn slice_param(_x: &[my::i64]) {}
+   |        ^^^^^^^^^^^ --------------
+   = note: this error originates in the attribute macro `rulisp::export` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0308]: mismatched types
+  --> tests/ui/scalar_name.rs:42:1
+   |
+42 | #[rulisp::export]
+   | ^^^^^^^^^^^^^^^^^ expected `Callback<'_, (u64,), ()>`, found `Callback<'_, (u16,), ()>`
+43 | pub fn callback_param(_f: rulisp::Callback<(my::u16,), ()>) {}
+   |        -------------- arguments to this function are incorrect
+   |
+   = note: expected struct `Callback<'_, (u64,), ()>`
+              found struct `Callback<'_, (u16,), ()>`
+note: function defined here
+  --> tests/ui/scalar_name.rs:43:8
+   |
+43 | pub fn callback_param(_f: rulisp::Callback<(my::u16,), ()>) {}
+   |        ^^^^^^^^^^^^^^ ------------------------------------
+   = note: this error originates in the attribute macro `rulisp::export` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0308]: mismatched types
+  --> tests/ui/scalar_name.rs:45:1
+   |
+45 | #[rulisp::export]
+   | ^^^^^^^^^^^^^^^^^ expected `StoredCallback<(u64,)>`, found `StoredCallback<(u16,)>`
+46 | pub fn stored_param(_f: rulisp::StoredCallback<(my::u16,)>) {}
+   |        ------------ arguments to this function are incorrect
+   |
+   = note: expected struct `StoredCallback<(u64,)>`
+              found struct `StoredCallback<(u16,)>`
+note: function defined here
+  --> tests/ui/scalar_name.rs:46:8
+   |
+46 | pub fn stored_param(_f: rulisp::StoredCallback<(my::u16,)>) {}
+   |        ^^^^^^^^^^^^ --------------------------------------
+   = note: this error originates in the attribute macro `rulisp::export` (in Nightly builds, run with -Z macro-backtrace for more info)

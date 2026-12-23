@@ -7,6 +7,41 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
 
 ## Unreleased (0.9.0 development)
 
+### Security
+
+- **Soundness: `rulisp::module!` tells handle types apart by type.** The
+  manifest names a handle type by its `RUST_NAME` and the loader makes
+  one class per name, so in every release up to 0.8.2 a value of one
+  type could be used, and freed, as another from safe Rust: through a
+  `HandleType` implemented by hand, another crate's handle type of the
+  same name, metadata written by hand, or another crate's export listed
+  in `module!`. Each export's hidden metadata now carries the handle
+  types of its signature and the crate that made it, and `module!`
+  compares both at compile time (BOUNDARY.md §5). *What stops
+  compiling*: a listed fn whose handle type is not in `handles:` and a
+  handle listed twice (both were refused at load); `module!` in one
+  crate listing an export of another, which was refused at load too
+  unless the two shared a C prefix. The one shape of that kind that
+  worked is a package's example or second target listing the exports of
+  its own library: put `module!` in the crate that has the exports.
+- **Soundness: a scalar in a signature is the primitive.** It was known
+  by its last path segment, so a type of the user's own called `i64` was
+  exported as `:i64` and its shim wrote the whole value into Lisp's
+  eight bytes. The shims are written with `::core::primitive` types, the
+  bool and `Option` flags among them. *What stops compiling*: a type
+  named `i8`..`u64`, `f32` or `f64` that is not that primitive, an alias
+  such as `type i64 = isize` included; an alias of the primitive itself
+  still builds.
+- A user's own `env!` macro or constant `None` no longer reaches the
+  manifest's text through the macros' expansion, and `\` in a
+  constructor's `name = "…"` is refused.
+
+### Fixed
+
+- A method's shim calls that method by path. A parameter named `this`
+  took the receiver's place, and a method that `#[cfg]` removed could
+  fall through `Deref` to another of its name.
+
 ## 0.8.2 — 2026-12-22
 
 **Surfaces this cycle.** A patch, with one soundness fix (docs/stability.md

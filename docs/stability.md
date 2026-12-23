@@ -10,7 +10,7 @@ makes is enforced.
 
 | Surface | Where it lives | Breaking means |
 |---|---|---|
-| **Rust API** — `#[rulisp::export]`, `#[rulisp::handle]`, `rulisp::module!`, their attribute grammar, `Error`, `Callback`, `StoredCallback`, `HandleType`, `Inbox`, `SendError`, `Closed`, `inbox::WAIT_CAP_MS`, the `prelude` | crates.io: `rulisp`, `rulisp-macros`, `rulisp-runtime` | a glue crate that compiled stops compiling, or compiles to a different manifest/shim — save a soundness fix (§4), which may refuse a shape whose shim could be undefined behaviour (0.8.2: a constructor whose value is not its declared handle type, an `async` one's future among them) |
+| **Rust API** — `#[rulisp::export]`, `#[rulisp::handle]`, `rulisp::module!`, their attribute grammar, `Error`, `Callback`, `StoredCallback`, `HandleType`, `Inbox`, `SendError`, `Closed`, `inbox::WAIT_CAP_MS`, the `prelude` | crates.io: `rulisp`, `rulisp-macros`, `rulisp-runtime` | a glue crate that compiled stops compiling, or compiles to a different manifest/shim — save a soundness fix (§4), which may refuse a shape whose shim could be undefined behaviour (0.8.2: a constructor whose value is not its declared handle type, an `async` one's future among them; 0.9.0: a handle type `module!` does not list, a type named like a scalar that is not it) |
 | **Lisp API** — the symbols `lisp/src/package.lisp` exports, pinned in `tests/golden/lisp-api.sexp` (`use-crate`, `load-crate`, `load-blob-crate`, `reload-crate`, `free`, `callback`, the condition classes and their readers, …) | ASDF system `rulisp` | a call that worked signals, returns a different type, or a documented condition class stops being signaled where it was |
 | **Manifest schema** — the s-expression a cdylib embeds (`:schema`, `:functions`, `:handles`, type tokens, `:on-dump`, …) | BOUNDARY.md §11 | a manifest a released macro emitted no longer loads, or a token's meaning changes |
 | **C ABI** — symbol naming, status codes, `last_error`, buffer ownership, handle and callback wire | BOUNDARY.md §1–§10, `abi_version()` | anything §1–§10 says, changed |
@@ -204,7 +204,7 @@ move is a §4 soundness fix, which §1 does not count as a break: a
 constructor whose value is not its declared handle type, an `async`
 one among them, stopped compiling (CHANGELOG's surfaces paragraphs);
 4 holds as checked, though BOUNDARY §5 names a known hole, handle
-types told apart by name, that 0.9.0 is to close; 5 mechanical part
+types told apart by name, that 0.9.0 closes; 5 mechanical part
 holds — the tarball is down to one `.asd` — and the submission waits
 for 1.0, which is not scheduled. What a 1.0.0 commit would contain is
 written down and measured: docs/design/v10-plan.md.

@@ -5,9 +5,11 @@
 //! snapshot in `tests/golden/` (byte-identity gate, DESIGN.md §8 M3).
 #![warn(missing_docs)]
 
+use std::hash::{Hash, Hasher};
+
 use proc_macro::TokenStream;
 use proc_macro2::TokenStream as TokenStream2;
-use quote::{format_ident, quote};
+use quote::{format_ident, quote, quote_spanned};
 use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
@@ -26,6 +28,18 @@ fn crate_name() -> String {
 
 fn crate_prefix() -> String {
     format!("{}_rulisp_", crate_name().replace('-', "_"))
+}
+
+/// Tells the crate being compiled from every other one in the build. The C
+/// prefix does not: packages `a-b` and `a_b`, two versions of one package,
+/// and a library and its own example share theirs. A hash, since it holds
+/// the build directory.
+fn crate_id() -> u64 {
+    let mut h = std::hash::DefaultHasher::new();
+    for key in ["CARGO_PKG_NAME", "CARGO_PKG_VERSION", "CARGO_MANIFEST_DIR", "CARGO_CRATE_NAME"] {
+        std::env::var(key).unwrap_or_default().hash(&mut h);
+    }
+    h.finish()
 }
 
 fn camel_to_snake(s: &str) -> String {
@@ -88,6 +102,14 @@ const SCALARS: &[(&str, &str)] = &[
     ("f32", ":f32"),
     ("f64", ":f64"),
 ];
+
+/// The primitive a scalar's name stands for. Shims are written with it and
+/// not with the type as declared: another type of the name (`my::i64`) then
+/// fails to compile where the user's fn is called.
+fn primitive(name: &str) -> Type {
+    let ident = format_ident!("{}", name);
+    syn::parse_quote!(::core::primitive::#ident)
+}
 
 enum PTy {
     Scalar { tok: &'static str, ty: Type },
@@ -183,7 +205,7 @@ fn classify_param(ty: &Type) -> Result<PTy, Error> {
                         match SCALARS.iter().find(|(r, _)| *r == name) {
                             Some((_, tok)) => Ok(PTy::VecScalar {
                                 tok,
-                                ty: (*s.elem).clone(),
+                                ty: primitive(&name),
                             }),
                             None => Err(unsupported(s.elem.span())),
                         }
@@ -200,7 +222,7 @@ fn classify_param(ty: &Type) -> Result<PTy, Error> {
             if let Some((_, tok)) = SCALARS.iter().find(|(r, _)| *r == name) {
                 return Ok(PTy::Scalar {
                     tok,
-                    ty: ty.clone(),
+                    ty: primitive(&name),
                 });
             }
             if name == "bool" {
@@ -315,7 +337,7 @@ fn classify_result(ty: Option<&Type>, ctor: bool) -> Result<RTy, Error> {
             if let Some((_, tok)) = SCALARS.iter().find(|(r, _)| *r == name) {
                 return Ok(RTy::Scalar {
                     tok,
-                    ty: ty.clone(),
+                    ty: primitive(&name),
                 });
             }
             match name.as_str() {
@@ -323,7 +345,7 @@ fn classify_result(ty: Option<&Type>, ctor: bool) -> Result<RTy, Error> {
                 "String" => Ok(RTy::Str),
                 "Vec" => {
                     if let PathArguments::AngleBracketed(args) = &seg.arguments {
-                        if let Some(GenericArgument::Type(elem @ Type::Path(ep))) =
+                        if let Some(GenericArgument::Type(Type::Path(ep))) =
                             args.args.first()
                         {
                             if args.args.len() == 1 {
@@ -337,7 +359,7 @@ fn classify_result(ty: Option<&Type>, ctor: bool) -> Result<RTy, Error> {
                                 {
                                     return Ok(RTy::VecScalar {
                                         tok,
-                                        ty: elem.clone(),
+                                        ty: primitive(&ename),
                                     });
                                 }
                             }
@@ -444,33 +466,42 @@ struct ExportedFn {
 
 enum CallKind {
     Free(Ident),
-    Method { method: Ident },
+    Method { self_ty: Path, method: Ident },
     Ctor { self_ty: Path, method: Ident },
 }
 
 fn cb_ffi_types(param_toks: &[&'static str]) -> TokenStream2 {
+    let (u8, usize) = (primitive("u8"), primitive("usize"));
     let mut cb_ffi = TokenStream2::new();
     for tok in param_toks {
-        match *tok {
-            ":string" => cb_ffi.extend(quote! { *const u8, usize, }),
-            ":bool" | ":u8" => cb_ffi.extend(quote! { u8, }),
-            ":i8" => cb_ffi.extend(quote! { i8, }),
-            ":i16" => cb_ffi.extend(quote! { i16, }),
-            ":i32" => cb_ffi.extend(quote! { i32, }),
-            ":i64" => cb_ffi.extend(quote! { i64, }),
-            ":u16" => cb_ffi.extend(quote! { u16, }),
-            ":u32" => cb_ffi.extend(quote! { u32, }),
-            ":u64" => cb_ffi.extend(quote! { u64, }),
-            ":f32" => cb_ffi.extend(quote! { f32, }),
-            ":f64" => cb_ffi.extend(quote! { f64, }),
-            _ => unreachable!(),
-        }
+        cb_ffi.extend(match *tok {
+            ":string" => quote! { *const #u8, #usize, },
+            ":bool" => quote! { #u8, },
+            tok => {
+                let ty = primitive(&tok[1..]);
+                quote! { #ty, }
+            }
+        });
     }
     cb_ffi
 }
 
+/// The argument tuple a callback of these tokens is declared with.
+fn cb_args_type(param_toks: &[&'static str]) -> TokenStream2 {
+    let tys = param_toks.iter().map(|tok| match *tok {
+        ":string" => quote! { &str },
+        tok => {
+            let ty = primitive(&tok[1..]);
+            quote! { #ty }
+        }
+    });
+    quote! { (#(#tys,)*) }
+}
+
 fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
     let prefix = crate_prefix();
+    // the user's module may give these names to other types
+    let [u8, usize, u64, i32] = ["u8", "usize", "u64", "i32"].map(primitive);
     let shim_ident = format_ident!("{}{}", prefix, f.symbol);
 
     let mut extern_params = TokenStream2::new(); // shim signature params
@@ -482,7 +513,7 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
     for (name, pty) in &f.params {
         let is_self = name == "self";
         let ident = if is_self {
-            format_ident!("this")
+            format_ident!("__this")
         } else {
             format_ident!("{}", name)
         };
@@ -492,13 +523,13 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
                 call_args.push(quote! { #ident });
             }
             PTy::Bool => {
-                extern_params.extend(quote! { #ident: u8, });
+                extern_params.extend(quote! { #ident: #u8, });
                 call_args.push(quote! { (#ident != 0) });
             }
             PTy::StrRef => {
                 let ptr = format_ident!("{}_ptr", ident);
                 let len = format_ident!("{}_len", ident);
-                extern_params.extend(quote! { #ptr: *const u8, #len: usize, });
+                extern_params.extend(quote! { #ptr: *const #u8, #len: #usize, });
                 // SAFETY: one reason for the five argument borrows (this one,
                 // `bytes_arg`, `slice_arg` and the two `Option` forms below).
                 // The shim's caller passes the pointer and length of a buffer
@@ -517,9 +548,9 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
             PTy::BytesRef => {
                 let ptr = format_ident!("{}_ptr", ident);
                 let len = format_ident!("{}_len", ident);
-                extern_params.extend(quote! { #ptr: *const u8, #len: usize, });
+                extern_params.extend(quote! { #ptr: *const #u8, #len: #usize, });
                 preludes.extend(quote! {
-                    let #ident: &[u8] =
+                    let #ident: &[#u8] =
                         unsafe { ::rulisp::runtime::bytes_arg(&__frame, #ptr, #len) };
                 });
                 call_args.push(quote! { #ident });
@@ -527,7 +558,7 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
             PTy::VecScalar { ty, .. } => {
                 let ptr = format_ident!("{}_ptr", ident);
                 let len = format_ident!("{}_len", ident);
-                extern_params.extend(quote! { #ptr: *const #ty, #len: usize, });
+                extern_params.extend(quote! { #ptr: *const #ty, #len: #usize, });
                 preludes.extend(quote! {
                     let #ident: &[#ty] =
                         unsafe { ::rulisp::runtime::slice_arg(&__frame, #ptr, #len) };
@@ -536,7 +567,7 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
             }
             PTy::OptionScalar { ty, .. } => {
                 let present = format_ident!("{}_present", ident);
-                extern_params.extend(quote! { #present: u8, #ident: #ty, });
+                extern_params.extend(quote! { #present: #u8, #ident: #ty, });
                 preludes.extend(quote! {
                     let #ident = if #present != 0 { Some(#ident) } else { None };
                 });
@@ -547,7 +578,7 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
                 let ptr = format_ident!("{}_ptr", ident);
                 let len = format_ident!("{}_len", ident);
                 extern_params.extend(quote! {
-                    #present: u8, #ptr: *const u8, #len: usize,
+                    #present: #u8, #ptr: *const #u8, #len: #usize,
                 });
                 preludes.extend(quote! {
                     let #ident = if #present != 0 {
@@ -566,7 +597,7 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
                 let ptr = format_ident!("{}_ptr", ident);
                 let len = format_ident!("{}_len", ident);
                 extern_params.extend(quote! {
-                    #present: u8, #ptr: *const u8, #len: usize,
+                    #present: #u8, #ptr: *const #u8, #len: #usize,
                 });
                 preludes.extend(quote! {
                     let #ident = if #present != 0 {
@@ -596,16 +627,17 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
                 has_callback = true;
                 let userdata = format_ident!("{}_userdata", ident);
                 let cb_ffi = cb_ffi_types(param_toks);
+                let cb_args = cb_args_type(param_toks);
                 extern_params.extend(quote! {
-                    #ident: unsafe extern "C" fn(u64, #cb_ffi) -> i32,
-                    #userdata: u64,
+                    #ident: unsafe extern "C" fn(#u64, #cb_ffi) -> #i32,
+                    #userdata: #u64,
                 });
                 // SAFETY: the parameter is declared just above with the
                 // trampoline signature of the declared shape, which is what
                 // `Callback::from_raw` requires of its `fnptr`; `&__frame`
                 // pins the callback's lifetime to this call.
                 preludes.extend(quote! {
-                    let #ident = unsafe {
+                    let #ident: ::rulisp::Callback<'_, #cb_args, ()> = unsafe {
                         ::rulisp::Callback::from_raw(&__frame, #ident as *const (), #userdata)
                     };
                 });
@@ -617,17 +649,18 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
                 // the Lisp side and reported as plain CallbackError)
                 let userdata = format_ident!("{}_userdata", ident);
                 let cb_ffi = cb_ffi_types(param_toks);
+                let cb_args = cb_args_type(param_toks);
                 extern_params.extend(quote! {
-                    #ident: unsafe extern "C" fn(u64, #cb_ffi) -> i32,
-                    #userdata: u64,
+                    #ident: unsafe extern "C" fn(#u64, #cb_ffi) -> #i32,
+                    #userdata: #u64,
                 });
                 // SAFETY: as for `Callback` above, the parameter is declared
                 // with the trampoline signature of the declared shape, which
                 // is what `StoredCallback::from_raw` requires; the userdata
                 // is the registry id that trampoline looks up.
                 preludes.extend(quote! {
-                    let #ident = unsafe {
-                        ::rulisp::StoredCallback::from_raw(#ident as usize, #userdata)
+                    let #ident: ::rulisp::StoredCallback<#cb_args, ()> = unsafe {
+                        ::rulisp::StoredCallback::from_raw(#ident as #usize, #userdata)
                     };
                 });
                 call_args.push(quote! { #ident });
@@ -637,11 +670,13 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
 
     let call = match &f.call {
         CallKind::Free(ident) => quote! { #ident(#(#call_args),*) },
-        CallKind::Method { method, .. } => {
+        // by path, as for a constructor: `recv.method()` could reach another
+        // fn, through Deref or a trait
+        CallKind::Method { self_ty, method } => {
             let recv = self_expr.ok_or_else(|| {
                 Error::new(method.span(), "rulisp: methods must take &self")
             })?;
-            quote! { #recv.#method(#(#call_args),*) }
+            quote! { <#self_ty>::#method(#recv, #(#call_args),*) }
         }
         CallKind::Ctor { self_ty, method } => quote! { <#self_ty>::#method(#(#call_args),*) },
     };
@@ -658,11 +693,11 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
             quote! { unsafe { *out = __v }; },
         ),
         RTy::Bool => (
-            quote! { out: *mut u8, },
+            quote! { out: *mut #u8, },
             quote! { unsafe { *out = if __v { 1 } else { 0 } }; },
         ),
         RTy::Str => (
-            quote! { out_ptr: *mut *mut u8, out_len: *mut usize, },
+            quote! { out_ptr: *mut *mut #u8, out_len: *mut #usize, },
             quote! {
                 let (__p, __l) = ::rulisp::runtime::string_into_raw(__v);
                 unsafe {
@@ -672,7 +707,7 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
             },
         ),
         RTy::Bytes => (
-            quote! { out_ptr: *mut *mut u8, out_len: *mut usize, },
+            quote! { out_ptr: *mut *mut #u8, out_len: *mut #usize, },
             quote! {
                 let (__p, __l) = ::rulisp::runtime::bytes_into_raw(__v);
                 unsafe {
@@ -686,7 +721,7 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
             { let d = match &f.call { CallKind::Ctor { self_ty, .. } if p.is_ident("Self") => quote! { #self_ty }, _ => quote! { #p } }; quote! { let __v: #d = __v; unsafe { *out = ::rulisp::runtime::handle_new(__v) }; } },
         ),
         RTy::VecScalar { ty, .. } => (
-            quote! { out_ptr: *mut *mut #ty, out_len: *mut usize, },
+            quote! { out_ptr: *mut *mut #ty, out_len: *mut #usize, },
             quote! {
                 let (__p, __l) = ::rulisp::runtime::vec_into_raw(__v);
                 unsafe {
@@ -696,7 +731,7 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
             },
         ),
         RTy::OptionScalar { ty, .. } => (
-            quote! { some_out: *mut u8, out: *mut #ty, },
+            quote! { some_out: *mut #u8, out: *mut #ty, },
             quote! {
                 match __v {
                     Some(__x) => unsafe {
@@ -708,7 +743,7 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
             },
         ),
         RTy::OptionStr => (
-            quote! { some_out: *mut u8, out_ptr: *mut *mut u8, out_len: *mut usize, },
+            quote! { some_out: *mut #u8, out_ptr: *mut *mut #u8, out_len: *mut #usize, },
             quote! {
                 match __v {
                     Some(__s) => {
@@ -724,7 +759,7 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
             },
         ),
         RTy::OptionBytes => (
-            quote! { some_out: *mut u8, out_ptr: *mut *mut u8, out_len: *mut usize, },
+            quote! { some_out: *mut #u8, out_ptr: *mut *mut #u8, out_len: *mut #usize, },
             quote! {
                 match __v {
                     Some(__b) => {
@@ -779,7 +814,7 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
 
     Ok(quote! {
         #[no_mangle]
-        pub unsafe extern "C" fn #shim_ident(#extern_params #out_params) -> i32 {
+        pub unsafe extern "C" fn #shim_ident(#extern_params #out_params) -> #i32 {
             ::rulisp::runtime::shim(|| {
                 // pins every borrowed argument's lifetime to this call
                 let __frame = ::rulisp::runtime::ShimFrame::new();
@@ -865,8 +900,8 @@ fn gen_meta_const(f: &ExportedFn) -> TokenStream2 {
         },
     };
     let error = match &f.error {
-        None => quote! { None },
-        Some(e) => quote! { Some(#e) },
+        None => quote! { ::core::option::Option::None },
+        Some(e) => quote! { ::core::option::Option::Some(#e) },
     };
     quote! {
         ::rulisp::runtime::FnMeta {
@@ -878,6 +913,31 @@ fn gen_meta_const(f: &ExportedFn) -> TokenStream2 {
             result: #result,
             error: #error,
         }
+    }
+}
+
+/// The hidden const `module!` lists: the metadata, with the handle types the
+/// signature names, by which `module!` tells them apart (BOUNDARY.md §5).
+fn gen_export_const(f: &ExportedFn, fn_name: &str) -> TokenStream2 {
+    let ident = meta_const_ident(fn_name);
+    let id = crate_id();
+    let meta = gen_meta_const(f);
+    let mut handles = quote! { () };
+    if let RTy::Handle(p) = &f.result {
+        handles = quote! { (#p, #handles) };
+    }
+    for (_, pty) in &f.params {
+        if let PTy::HandleRef(p) = pty {
+            handles = quote! { (#p, #handles) };
+        }
+    }
+    // SAFETY: `gen_fn` makes the shim from the same `ExportedFn`, in this
+    // crate; the list is every handle type in it, and `gen_meta_const`
+    // names each by its RUST_NAME.
+    quote! {
+        #[doc(hidden)]
+        pub const #ident: ::rulisp::runtime::Export<::rulisp::runtime::FnMeta, #handles> =
+            unsafe { ::rulisp::runtime::Export::new(#meta, #id) };
     }
 }
 
@@ -916,6 +976,7 @@ pub fn handle(_attr: TokenStream, item: TokenStream) -> TokenStream {
     let snake = camel_to_snake(&ty_str);
     let kebab = snake_to_kebab(&snake);
     let free_symbol = format!("{snake}_free");
+    let id = crate_id();
     let free_ident = format_ident!("{}{}", crate_prefix(), free_symbol);
     let swallow_msg = format!(
         "rulisp[{}]: panic in {} (swallowed)",
@@ -936,13 +997,16 @@ pub fn handle(_attr: TokenStream, item: TokenStream) -> TokenStream {
 
         impl #ty {
             #[doc(hidden)]
-            pub const __RULISP_HANDLE_META: ::rulisp::runtime::HandleMeta =
-                ::rulisp::runtime::HandleMeta {
+            pub const __RULISP_HANDLE_META: ::rulisp::runtime::Export<
+                ::rulisp::runtime::HandleMeta, #ty> =
+                // SAFETY: the free shim below is this type's, in this crate;
+                // the HandleType impl above gives the same name.
+                unsafe { ::rulisp::runtime::Export::new(::rulisp::runtime::HandleMeta {
                     doc: #handle_doc,
                     rust_name: #ty_str,
                     lisp_name: #kebab,
                     free_symbol: #free_symbol,
-                };
+                }, #id) };
         }
 
         #[no_mangle]
@@ -1104,12 +1168,10 @@ fn export_free_fn(f: &ItemFn) -> Result<TokenStream2, Error> {
         call: CallKind::Free(f.sig.ident.clone()),
     };
     let shim = gen_fn(&exported)?;
-    let meta = gen_meta_const(&exported);
-    let meta_ident = meta_const_ident(&name);
+    let meta = gen_export_const(&exported, &name);
     Ok(quote! {
         #shim
-        #[doc(hidden)]
-        pub const #meta_ident: ::rulisp::runtime::FnMeta = #meta;
+        #meta
     })
 }
 
@@ -1188,7 +1250,7 @@ fn export_impl(mut i: ItemImpl) -> Result<TokenStream2, Error> {
             let v = lit.value();
             let bad = v.is_empty()
                 || v.chars().any(|c| {
-                    c.is_whitespace() || matches!(c, ':' | '"' | '(' | ')' | '|' | '#' | ';' | '\'')
+                    c.is_whitespace() || matches!(c, ':' | '"' | '\\' | '(' | ')' | '|' | '#' | ';' | '\'')
                 });
             if bad {
                 return Err(Error::new(
@@ -1236,16 +1298,11 @@ fn export_impl(mut i: ItemImpl) -> Result<TokenStream2, Error> {
                     method,
                 }
             } else {
-                CallKind::Method { method }
+                CallKind::Method { self_ty: self_ty.clone(), method }
             },
         };
         extra.extend(gen_fn(&exported)?);
-        let meta = gen_meta_const(&exported);
-        let meta_ident = meta_const_ident(&mname);
-        metas.extend(quote! {
-            #[doc(hidden)]
-            pub const #meta_ident: ::rulisp::runtime::FnMeta = #meta;
-        });
+        metas.extend(gen_export_const(&exported, &mname));
     }
 
     Ok(quote! {
@@ -1396,7 +1453,7 @@ pub fn module(input: TokenStream) -> TokenStream {
                     let meta = meta_const_ident(&sym);
                     quote! {
                         const _: () = ::core::assert!(
-                            #meta.params.len() == 0,
+                            #meta.meta().params.len() == 0,
                             "rulisp: on_dump must name a fn with no parameters (BOUNDARY §10) \
                              — a hook that needs a server reaches it through a registry of \
                              live handles, as examples/fetch and examples/httpd do"
@@ -1408,12 +1465,32 @@ pub fn module(input: TokenStream) -> TokenStream {
         None => (quote! { ::core::option::Option::None }, quote! {}),
     };
 
-    let handle_metas: Vec<TokenStream2> = input
-        .handles
-        .iter()
-        .map(|h| quote! { &#h::__RULISP_HANDLE_META })
-        .collect();
-    let fn_metas: Vec<TokenStream2> = match input.fns.iter().map(meta_path).collect() {
+    // BOUNDARY §5: the manifest calls a handle type by its bare name, so the
+    // types are compared here. `__RulispListed` implements `Lists<H>` for
+    // the listed types, and what is written outside this fn cannot name it.
+    // Errors point at the entry, but the tokens keep this macro's edition:
+    // `::rulisp` does not resolve in a 2015 crate's own.
+    let id = crate_id();
+    let at = |p: &Path| proc_macro2::Span::call_site().located_at(p.span());
+    let handle_impls = input.handles.iter().map(|h| {
+        quote_spanned! {at(h)=> impl ::rulisp::runtime::Lists<#h> for __RulispListed {} }
+    });
+    let handle_metas = input.handles.iter().map(|h| {
+        quote_spanned! {at(h)=>
+            &::rulisp::runtime::listed_handle::<#h>(
+                ::rulisp::runtime::own_export(<#h>::__RULISP_HANDLE_META, #id))
+        }
+    });
+    let fn_metas = input.fns.iter().map(|p| -> Result<TokenStream2, Error> {
+        let meta = meta_path(p)?;
+        // a `let`, so that the list is known before the bound on it is
+        // checked: rustc names the missing type then
+        Ok(quote_spanned! {at(p)=> &{
+            let __e = ::rulisp::runtime::own_export(#meta, #id);
+            ::rulisp::runtime::listed_fn::<__RulispListed, _>(__e)
+        }})
+    });
+    let fn_metas: Vec<TokenStream2> = match fn_metas.collect() {
         Ok(v) => v,
         Err(e) => return e.to_compile_error().into(),
     };
@@ -1426,15 +1503,19 @@ pub fn module(input: TokenStream) -> TokenStream {
     quote! {
         #[doc(hidden)]
         pub fn __rulisp_manifest_str() -> &'static str {
+            struct __RulispListed;
+            #(#handle_impls)*
+            const HANDLES: &[&::rulisp::runtime::HandleMeta] = &[#(#handle_metas),*];
+            const FNS: &[&::rulisp::runtime::FnMeta] = &[#(#fn_metas),*];
             static MANIFEST: ::std::sync::OnceLock<String> = ::std::sync::OnceLock::new();
             MANIFEST.get_or_init(|| {
                 ::rulisp::runtime::render_manifest(
                     #name,
-                    env!("CARGO_PKG_VERSION"),
+                    ::core::env!("CARGO_PKG_VERSION"),
                     #prefix,
                     #on_dump_meta,
-                    &[#(#handle_metas),*],
-                    &[#(&#fn_metas),*],
+                    HANDLES,
+                    FNS,
                 )
             })
         }

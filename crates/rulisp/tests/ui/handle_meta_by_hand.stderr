@@ -1,0 +1,17 @@
+error[E0308]: mismatched types
+  --> tests/ui/handle_meta_by_hand.rs:35:15
+   |
+35 |     handles: [Imposter],
+   |               ^^^^^^^^
+   |               |
+   |               expected `Export<HandleMeta, Imposter>`, found `HandleMeta`
+   |               arguments to this function are incorrect
+   |
+   = note: expected struct `rulisp::rulisp_runtime::Export<HandleMeta, Imposter>`
+              found struct `HandleMeta`
+note: function defined here
+  --> $WORKSPACE/crates/rulisp-runtime/src/meta.rs
+   |
+   | pub const fn own_export<M, H>(e: Export<M, H>, crate_id: u64) -> Export<M, H> {
+   |              ^^^^^^^^^^
+   = note: this error originates in the macro `rulisp::module` (in Nightly builds, run with -Z macro-backtrace for more info)

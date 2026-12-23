@@ -16,6 +16,9 @@ rulisp-runtime = { path = "../rulisp-runtime", version = "0.8.2" }
 
 [dev-dependencies]
 trybuild = "1"
+# other crates' handle types, for the compile-fail cases (tests/ui)
+wordbag = { path = "../../examples/wordbag" }
+rulisp_tests = { path = "tests/same-prefix" }
 
 [lints.clippy]
 # CbArgsFor's &str impl names 'call and 'decl: that the two lifetimes

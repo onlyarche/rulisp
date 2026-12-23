@@ -1,0 +1,23 @@
+error[E0277]: rulisp: this export's signature uses a handle type that module!'s `handles: [...]` does not list
+  --> tests/ui/handle_unlisted.rs:20:11
+   |
+20 |     fns: [Counter::get],
+   |           ^^^^^^^ of its handle types `(Counter, ())`, the missing one is named in `Lists<...>` below
+   |
+help: the trait `rulisp::rulisp_runtime::Lists<Counter>` is not implemented for `__RulispListed`
+  --> tests/ui/handle_unlisted.rs:17:1
+   |
+17 | / rulisp::module! {
+18 | |     name: "rulisp-tests",
+19 | |     handles: [],
+20 | |     fns: [Counter::get],
+21 | | }
+   | |_^
+   = note: every handle type in a signature must be a #[rulisp::handle] type of this crate listed in `handles:`; a type of the same name from another crate or module is another type (BOUNDARY.md §5)
+   = note: required for `__RulispListed` to implement `rulisp::rulisp_runtime::ListsAll<(Counter, ())>`
+note: required by a bound in `rulisp::rulisp_runtime::listed_fn`
+  --> $WORKSPACE/crates/rulisp-runtime/src/meta.rs
+   |
+   | pub const fn listed_fn<L: ListsAll<Hs>, Hs>(e: Export<FnMeta, Hs>) -> FnMeta {
+   |                           ^^^^^^^^^^^^ required by this bound in `listed_fn`
+   = note: this error originates in the macro `rulisp::module` (in Nightly builds, run with -Z macro-backtrace for more info)

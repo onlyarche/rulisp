@@ -39,15 +39,14 @@ the documented API can reach memory unsafety:
   audit for these)
 - loading an untrusted `.so`, which is equivalent to running untrusted code
 
-**Known, and not yet fixed** — in scope, and open in every release so
-far, 0.8.2 included: the loader tells handle types apart by the name
-the manifest gives them, so a glue crate whose signatures use two
-handle types of one name (from two modules or crates), or a
-`HandleType` implemented by hand, gets one type's shims called on the
-other's memory, from safe Rust. Closing it changes the Rust API, so it
-is planned for 0.9.0. Until then give each handle type its own name,
-list it in `rulisp::module!`, and implement `HandleType` only with
-`#[rulisp::handle]` (BOUNDARY.md §5).
+**Fixed in 0.9.0, open in every earlier release**: the loader knows a
+handle type by the name the manifest gives it, so a glue crate whose
+signatures used two handle types of one name (from two modules or
+crates), or a `HandleType` implemented by hand, got one type's shims
+called on the other's memory, from safe Rust; and a type of the user's
+own named like a scalar (`my::i64`) was exported as the primitive. Both
+are compile errors now (BOUNDARY.md §5, which also says what the check
+assumes).
 
 If you want to run untrusted logic in-process, `examples/wasm` shows the
 supported approach: the WASI sandbox, `wasm:make-wasi` (since 0.7).

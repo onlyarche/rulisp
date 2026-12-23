@@ -1,0 +1,19 @@
+error[E0080]: evaluation panicked: rulisp: module! lists an export of another crate — only this crate's own #[rulisp::handle] types and #[rulisp::export] fns can be listed (BOUNDARY.md §5)
+ --> tests/ui/foreign_fn_listed.rs:6:11
+  |
+6 |     fns: [wordbag::add],
+  |           ^^^^^^^ evaluation of `__rulisp_manifest_str::FNS` failed inside this call
+  |
+note: inside `rulisp::rulisp_runtime::own_export::<FnMeta, ()>`
+ --> $RUST/core/src/panic.rs
+  |
+  = note: the failure occurred here
+  |
+ ::: $WORKSPACE/crates/rulisp-runtime/src/meta.rs
+  |
+  | /     assert!(
+  | |         e.crate_id == crate_id,
+  | |         "rulisp: module! lists an export of another crate — only this crate's own \
+  | |          #[rulisp::handle] types and #[rulisp::export] fns can be listed (BOUNDARY.md §5)"
+  | |     );
+  | |_____- in this macro invocation

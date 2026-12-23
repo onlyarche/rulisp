@@ -163,10 +163,11 @@ Versions up to 0.8.1 have a soundness hole and are yanked from
 crates.io — depend on 0.8.2 or later. Up to 0.2.1 an explicit `'static`
 in an export signature could retain a Lisp-owned buffer past the call
 (issue #1); up to 0.8.1 an `async` constructor compiled, and its handle
-was the future (CHANGELOG, 0.8.2). One hole is still open in 0.8.2:
-handle types are told apart by name, so give each its own name, list it
-in `rulisp::module!` and implement `HandleType` only with
-`#[rulisp::handle]` (BOUNDARY.md §5; 0.9.0 is to close it).
+was the future (CHANGELOG, 0.8.2). Up to 0.8.2 a type is
+known by its name alone, so give each handle type its own name, list it
+in `rulisp::module!`, implement `HandleType` only with
+`#[rulisp::handle]`, and give no type of yours a scalar's name; 0.9.0
+makes each of these a compile error (BOUNDARY.md §5).
 
 Requirements: a Rust toolchain (`cargo`), CFFI-capable Lisp, Quicklisp
 (deps: cffi, babel, trivial-garbage, bordeaux-threads).

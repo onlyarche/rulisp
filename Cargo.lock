@@ -1175,7 +1175,9 @@ version = "0.8.2"
 dependencies = [
  "rulisp-macros",
  "rulisp-runtime",
+ "rulisp_tests",
  "trybuild",
+ "wordbag",
 ]
 
 [[package]]
@@ -1190,6 +1192,13 @@ dependencies = [
 [[package]]
 name = "rulisp-runtime"
 version = "0.8.2"
+
+[[package]]
+name = "rulisp_tests"
+version = "0.0.0"
+dependencies = [
+ "rulisp",
+]
 
 [[package]]
 name = "rustc-hash"

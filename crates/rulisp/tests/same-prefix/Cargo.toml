@@ -1,0 +1,13 @@
+# Test-only: its C prefix is the one of trybuild's own package,
+# rulisp-tests (tests/ui/foreign_same_prefix.rs).
+[package]
+name = "rulisp_tests"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "same_prefix"
+
+[dependencies]
+rulisp = { path = "../.." }

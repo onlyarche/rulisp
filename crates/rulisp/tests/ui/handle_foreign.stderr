@@ -1,0 +1,87 @@
+error[E0277]: rulisp: this export's signature uses a handle type that module!'s `handles: [...]` does not list
+  --> tests/ui/handle_foreign.rs:40:23
+   |
+40 |         WordBag::get, WordBag::plain, WordBag::fallible, WordBag::method_param,
+   |                       ^^^^^^^ of its handle types `(wordbag::WordBag, ())`, the missing one is named in `Lists<...>` below
+   |
+   = note: every handle type in a signature must be a #[rulisp::handle] type of this crate listed in `handles:`; a type of the same name from another crate or module is another type (BOUNDARY.md §5)
+help: the trait `Lists<wordbag::WordBag>` is not implemented for `__RulispListed`
+      but trait `Lists<WordBag>` is implemented for it
+  --> tests/ui/handle_foreign.rs:38:15
+   |
+38 |     handles: [WordBag],
+   |               ^^^^^^^
+   = help: for that trait implementation, expected `WordBag`, found `wordbag::WordBag`
+   = note: required for `__RulispListed` to implement `rulisp::rulisp_runtime::ListsAll<(wordbag::WordBag, ())>`
+note: required by a bound in `rulisp::rulisp_runtime::listed_fn`
+  --> $WORKSPACE/crates/rulisp-runtime/src/meta.rs
+   |
+   | pub const fn listed_fn<L: ListsAll<Hs>, Hs>(e: Export<FnMeta, Hs>) -> FnMeta {
+   |                           ^^^^^^^^^^^^ required by this bound in `listed_fn`
+   = note: this error originates in the macro `rulisp::module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: rulisp: this export's signature uses a handle type that module!'s `handles: [...]` does not list
+  --> tests/ui/handle_foreign.rs:40:39
+   |
+40 |         WordBag::get, WordBag::plain, WordBag::fallible, WordBag::method_param,
+   |                                       ^^^^^^^ of its handle types `(wordbag::WordBag, ())`, the missing one is named in `Lists<...>` below
+   |
+   = note: every handle type in a signature must be a #[rulisp::handle] type of this crate listed in `handles:`; a type of the same name from another crate or module is another type (BOUNDARY.md §5)
+help: the trait `Lists<wordbag::WordBag>` is not implemented for `__RulispListed`
+      but trait `Lists<WordBag>` is implemented for it
+  --> tests/ui/handle_foreign.rs:38:15
+   |
+38 |     handles: [WordBag],
+   |               ^^^^^^^
+   = help: for that trait implementation, expected `WordBag`, found `wordbag::WordBag`
+   = note: required for `__RulispListed` to implement `rulisp::rulisp_runtime::ListsAll<(wordbag::WordBag, ())>`
+note: required by a bound in `rulisp::rulisp_runtime::listed_fn`
+  --> $WORKSPACE/crates/rulisp-runtime/src/meta.rs
+   |
+   | pub const fn listed_fn<L: ListsAll<Hs>, Hs>(e: Export<FnMeta, Hs>) -> FnMeta {
+   |                           ^^^^^^^^^^^^ required by this bound in `listed_fn`
+   = note: this error originates in the macro `rulisp::module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: rulisp: this export's signature uses a handle type that module!'s `handles: [...]` does not list
+  --> tests/ui/handle_foreign.rs:40:58
+   |
+40 |         WordBag::get, WordBag::plain, WordBag::fallible, WordBag::method_param,
+   |                                                          ^^^^^^^ of its handle types `(wordbag::WordBag, (WordBag, ()))`, the missing one is named in `Lists<...>` below
+   |
+   = note: every handle type in a signature must be a #[rulisp::handle] type of this crate listed in `handles:`; a type of the same name from another crate or module is another type (BOUNDARY.md §5)
+help: the trait `Lists<wordbag::WordBag>` is not implemented for `__RulispListed`
+      but trait `Lists<WordBag>` is implemented for it
+  --> tests/ui/handle_foreign.rs:38:15
+   |
+38 |     handles: [WordBag],
+   |               ^^^^^^^
+   = help: for that trait implementation, expected `WordBag`, found `wordbag::WordBag`
+   = note: required for `__RulispListed` to implement `rulisp::rulisp_runtime::ListsAll<(wordbag::WordBag, (WordBag, ()))>`
+note: required by a bound in `rulisp::rulisp_runtime::listed_fn`
+  --> $WORKSPACE/crates/rulisp-runtime/src/meta.rs
+   |
+   | pub const fn listed_fn<L: ListsAll<Hs>, Hs>(e: Export<FnMeta, Hs>) -> FnMeta {
+   |                           ^^^^^^^^^^^^ required by this bound in `listed_fn`
+   = note: this error originates in the macro `rulisp::module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: rulisp: this export's signature uses a handle type that module!'s `handles: [...]` does not list
+  --> tests/ui/handle_foreign.rs:41:9
+   |
+41 |         free_param,
+   |         ^^^^^^^^^^ of its handle types `(wordbag::WordBag, ())`, the missing one is named in `Lists<...>` below
+   |
+   = note: every handle type in a signature must be a #[rulisp::handle] type of this crate listed in `handles:`; a type of the same name from another crate or module is another type (BOUNDARY.md §5)
+help: the trait `Lists<wordbag::WordBag>` is not implemented for `__RulispListed`
+      but trait `Lists<WordBag>` is implemented for it
+  --> tests/ui/handle_foreign.rs:38:15
+   |
+38 |     handles: [WordBag],
+   |               ^^^^^^^
+   = help: for that trait implementation, expected `WordBag`, found `wordbag::WordBag`
+   = note: required for `__RulispListed` to implement `rulisp::rulisp_runtime::ListsAll<(wordbag::WordBag, ())>`
+note: required by a bound in `rulisp::rulisp_runtime::listed_fn`
+  --> $WORKSPACE/crates/rulisp-runtime/src/meta.rs
+   |
+   | pub const fn listed_fn<L: ListsAll<Hs>, Hs>(e: Export<FnMeta, Hs>) -> FnMeta {
+   |                           ^^^^^^^^^^^^ required by this bound in `listed_fn`
+   = note: this error originates in the macro `rulisp::module` (in Nightly builds, run with -Z macro-backtrace for more info)

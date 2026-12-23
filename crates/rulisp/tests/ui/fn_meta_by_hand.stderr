@@ -1,0 +1,19 @@
+error[E0308]: mismatched types
+  --> tests/ui/fn_meta_by_hand.rs:21:1
+   |
+21 | / rulisp::module! {
+22 | |     name: "rulisp-tests",
+23 | |     handles: [],
+24 | |     fns: [forged],
+   | |           ------ arguments to this function are incorrect
+25 | | }
+   | |_^ expected `Export<_, _>`, found `FnMeta`
+   |
+   = note: expected struct `rulisp::rulisp_runtime::Export<_, _>`
+              found struct `FnMeta`
+note: function defined here
+  --> $WORKSPACE/crates/rulisp-runtime/src/meta.rs
+   |
+   | pub const fn own_export<M, H>(e: Export<M, H>, crate_id: u64) -> Export<M, H> {
+   |              ^^^^^^^^^^
+   = note: this error originates in the macro `rulisp::module` (in Nightly builds, run with -Z macro-backtrace for more info)

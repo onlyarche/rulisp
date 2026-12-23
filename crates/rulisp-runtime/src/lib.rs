@@ -22,9 +22,9 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicI64, Ordering};
 
 mod meta;
-pub use meta::{
-    render_manifest, FnMeta, HandleMeta, ParamMeta, ParamTy, ResultTy, TARGET,
-};
+pub use meta::{listed_fn, listed_handle, own_export, Export, Lists, ListsAll, NoHandle};
+// the manifest's own types and its renderer
+pub use meta::{render_manifest, FnMeta, HandleMeta, ParamMeta, ParamTy, ResultTy, TARGET};
 
 /// Bumped only on a wire-format break of the C ABI protocol (DESIGN.md §4).
 pub const ABI_VERSION: u32 = 1;

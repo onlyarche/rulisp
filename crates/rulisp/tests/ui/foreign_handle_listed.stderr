@@ -1,0 +1,31 @@
+error[E0080]: evaluation panicked: rulisp: module! lists an export of another crate — only this crate's own #[rulisp::handle] types and #[rulisp::export] fns can be listed (BOUNDARY.md §5)
+ --> tests/ui/foreign_handle_listed.rs:7:15
+  |
+7 |     handles: [wordbag::WordBag],
+  |               ^^^^^^^ evaluation of `__rulisp_manifest_str::HANDLES` failed inside this call
+  |
+note: inside `rulisp::rulisp_runtime::own_export::<HandleMeta, WordBag>`
+ --> $RUST/core/src/panic.rs
+  |
+  = note: the failure occurred here
+  |
+ ::: $WORKSPACE/crates/rulisp-runtime/src/meta.rs
+  |
+  | /     assert!(
+  | |         e.crate_id == crate_id,
+  | |         "rulisp: module! lists an export of another crate — only this crate's own \
+  | |          #[rulisp::handle] types and #[rulisp::export] fns can be listed (BOUNDARY.md §5)"
+  | |     );
+  | |_____- in this macro invocation
+
+note: erroneous constant encountered
+ --> tests/ui/foreign_handle_listed.rs:5:1
+  |
+5 | / rulisp::module! {
+6 | |     name: "rulisp-tests",
+7 | |     handles: [wordbag::WordBag],
+8 | |     fns: [],
+9 | | }
+  | |_^
+  |
+  = note: this note originates in the macro `rulisp::module` (in Nightly builds, run with -Z macro-backtrace for more info)

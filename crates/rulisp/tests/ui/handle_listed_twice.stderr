@@ -1,0 +1,9 @@
+error[E0119]: conflicting implementations of trait `rulisp::rulisp_runtime::Lists<Counter>` for type `__RulispListed`
+  --> tests/ui/handle_listed_twice.rs:10:24
+   |
+10 |     handles: [Counter, Counter],
+   |               -------  ^^^^^^^ conflicting implementation for `__RulispListed`
+   |               |
+   |               first implementation here
+   |
+   = note: this error originates in the macro `rulisp::module` (in Nightly builds, run with -Z macro-backtrace for more info)

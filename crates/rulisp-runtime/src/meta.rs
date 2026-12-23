@@ -5,6 +5,8 @@
 //! formatting is pinned by the golden snapshot (tests/golden/, byte-identity
 //! gate — DESIGN.md §8 M3): do not change it without bumping the golden.
 
+use std::marker::PhantomData;
+
 /// A parameter (or callback-parameter) type token.
 #[derive(Clone, Copy)]
 pub enum ParamTy {
@@ -342,4 +344,81 @@ pub fn render_manifest(
     }
     out.push_str("))\n");
     out
+}
+
+// ---------------------------------------------------------------------------
+// Handle types told apart by type (BOUNDARY.md §5)
+// ---------------------------------------------------------------------------
+
+/// What `#[rulisp::handle]` and `#[rulisp::export]` emit: the metadata with
+/// what its strings cannot say. `H` is the handle type described, or for a fn
+/// the handle types its signature names, as a list: `(A, (B, ()))`. The
+/// loader knows a type by its name alone, so `module!` compares the types.
+#[doc(hidden)]
+pub struct Export<M, H> {
+    meta: M,
+    crate_id: u64,
+    handles: PhantomData<fn() -> H>,
+}
+
+impl<M, H> Export<M, H> {
+    /// # Safety
+    /// In the crate that `crate_id` stands for, `meta`'s symbol must be a
+    /// shim with the signature `meta` describes, or for a handle the free
+    /// shim of `H`. `H` must be as the type says, and `meta` must call each
+    /// of those types by its `RUST_NAME`.
+    pub const unsafe fn new(meta: M, crate_id: u64) -> Self {
+        Export { meta, crate_id, handles: PhantomData }
+    }
+
+    pub const fn meta(&self) -> &M {
+        &self.meta
+    }
+}
+
+/// `module!` implements this for a type of its own, once for each `H` in
+/// `handles:`.
+#[doc(hidden)]
+pub trait Lists<H> {}
+
+/// No handle type, listed by all: with `handles: []` there would be no
+/// `Lists` impl at all, and rustc would then take every signature's list for
+/// `()` and report mismatched types instead of the unlisted one.
+#[doc(hidden)]
+pub enum NoHandle {}
+impl<L> Lists<NoHandle> for L {}
+
+/// `Lists` for every type of an [`Export`]'s list.
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "rulisp: this export's signature uses a handle type that module!'s `handles: [...]` does not list",
+    label = "of its handle types `{Hs}`, the missing one is named in `Lists<...>` below",
+    note = "every handle type in a signature must be a #[rulisp::handle] type of this crate listed in `handles:`; a type of the same name from another crate or module is another type (BOUNDARY.md §5)"
+)]
+pub trait ListsAll<Hs> {}
+impl<L> ListsAll<()> for L {}
+impl<L: Lists<H> + ListsAll<Hs>, H, Hs> ListsAll<(H, Hs)> for L {}
+
+/// The first half of `module!`'s check of an entry: this crate exported it.
+/// By value to the end, so that the id does not reach the library.
+#[doc(hidden)]
+pub const fn own_export<M, H>(e: Export<M, H>, crate_id: u64) -> Export<M, H> {
+    assert!(
+        e.crate_id == crate_id,
+        "rulisp: module! lists an export of another crate — only this crate's own \
+         #[rulisp::handle] types and #[rulisp::export] fns can be listed (BOUNDARY.md §5)"
+    );
+    e
+}
+
+/// The second half for a `handles:` entry: it describes `H`.
+#[doc(hidden)]
+pub const fn listed_handle<H>(e: Export<HandleMeta, H>) -> HandleMeta {
+    e.meta
+}
+
+/// The second half for a `fns:` entry: `L` lists every handle type in it.
+#[doc(hidden)]
+pub const fn listed_fn<L: ListsAll<Hs>, Hs>(e: Export<FnMeta, Hs>) -> FnMeta {
+    e.meta
 }
