@@ -73,6 +73,13 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   and its call made and dropped the inherent one's future; it is now
   rustc's `mismatched types`. Give one of the two another name.
 
+- **ECL: a crate with callbacks is refused under the bytecodes
+  compiler.** After `(ext:install-bytecodes-compiler)` it loaded, and
+  its callbacks crashed after a garbage collection; `load-crate` now
+  signals `manifest-error`, and `(ext:install-c-compiler)` switches
+  back. A crate without callbacks loads as before, and so does one whose
+  callback shapes got their trampolines before the switch.
+
 ### Fixed
 
 - A parameter may have any name. One named like a local of the shim

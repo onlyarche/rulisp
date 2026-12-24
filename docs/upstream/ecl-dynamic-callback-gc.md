@@ -84,21 +84,19 @@ it (native C backend) and `load` the fasl instead of `eval`ing it — see
 toolchain at runtime; failures signal a clear load-time error instead of
 a delayed segfault.
 
-One hole, documented (README's ECL notes, BOUNDARY §7,
-docs/distribution.md) and not guarded in code: after
-`(ext:install-bytecodes-compiler)`, `compile-file` succeeds and writes
-a bytecodes `.fasc`, the trampoline goes through
-`si::make-dynamic-callback` again, and nothing signals. Checked on ECL
-26.5.5 on 2026-12-18: plain ECL (the appendix's second control) failed
-at the first call after a full GC in 7 runs of 7, and so did a
-trampoline made by rulisp's own `ensure-trampoline`, which signalled
-nothing, in 5 of 5; with `(ext:install-c-compiler)` after it, and the
-trampoline defined only after that, rulisp's trampoline survived five
-rounds of GC again (2 of 2). Switching back does not repair a trampoline
-defined before: rulisp keeps one per callback shape for the image's life
-(`*trampolines*` in `lisp/src/codegen.lisp`), so every later load or
-reload of a crate with that shape reuses the bytecodes one; restart the
-image.
+After `(ext:install-bytecodes-compiler)` `compile-file` succeeds and
+writes a bytecodes `.fasc`, whose trampoline goes through
+`si::make-dynamic-callback` again. Since 0.9.0 rulisp refuses that file
+by its extension before loading it, with the same `manifest-error`; up
+to 0.8.2 nothing signalled. Checked on ECL 26.5.5 on 2026-12-18, before
+the guard: plain ECL (the appendix's second control) failed at the first
+call after a full GC in 7 runs of 7, and so did a trampoline made by
+rulisp's own `ensure-trampoline` in 5 of 5; with
+`(ext:install-c-compiler)` after it, and the trampoline defined only
+after that, rulisp's trampoline survived five rounds of GC again (2 of
+2). In 0.8.2, switching back does not repair a trampoline defined
+before: rulisp keeps one per callback shape for the image's life
+(`*trampolines*` in `lisp/src/codegen.lisp`), so restart the image.
 
 ## Appendix: the reproduction
 
@@ -150,4 +148,4 @@ at end of input with 0), so read the output. The controls: move the
 `ffi:defcallback` form into `cb.lisp` and load it with
 `(load (compile-file "cb.lisp"))` — it survives (the C compiler,
 rulisp's workaround); put `(ext:install-bytecodes-compiler)` before
-that `compile-file` and it fails as from source (the hole above).
+that `compile-file` and it fails as from source (what rulisp refuses, above).

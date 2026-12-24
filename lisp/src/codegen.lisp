@@ -116,6 +116,12 @@ static C function instead: no libffi, no hazard."
           (declare (ignore warnings))
           (when (or failure (null fasl))
             (error "compile-file reported failure"))
+          ;; ECL's bytecodes compiler replaces compile-file and succeeds,
+          ;; with the hazard above in its output; .fasc is its extension
+          (when (equal (pathname-type fasl) "fasc")
+            (ignore-errors (delete-file fasl))
+            (error "the bytecodes compiler is installed; ~
+                    (ext:install-c-compiler) switches back"))
           (let ((*load-verbose* nil)) (load fasl))
           (ignore-errors (delete-file fasl)))
       (error (e)

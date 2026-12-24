@@ -144,3 +144,40 @@ are the Lisp names, and the derived ones are not there."
   (let ((doc (documentation (find-symbol "MY-SUB" "INBOXFIX") 'function)))
     (is (search "(inboxfix:my-sub out in)" doc) "~A" doc)
     (is (search "Rust: do(" doc) "~A" doc)))
+
+(test v09.ecl-bytecodes-compiler-is-refused
+  "Under ECL's bytecodes compiler compile-file succeeds, with trampolines
+that crash after a GC: a crate that needs a new trampoline is refused and
+its loaded generation stays, while a crate without callbacks loads."
+  #-ecl (fiveam:skip "skipped: exercises ECL's native-compiler guard (rulisp::%define-callback-trampoline #+ecl branch)")
+  #+ecl
+  (flet ((count-words ()
+           (let ((bag (make-bag "a" "b")))
+             (unwind-protect (wb-call "FOR-EACH-WORD" bag #'identity)
+               (rulisp:free bag)))))
+    (ensure-crate)
+    (ensure-inbox)
+    (unwind-protect
+         (progn
+           (ext:install-bytecodes-compiler)
+           ;; trampolines are kept for the image's life: hide the native
+           ;; ones that earlier loads made
+           (let ((rulisp::*trampolines* (make-hash-table :test 'equal)))
+             (let ((c (handler-case (progn (rulisp:reload-crate "wordbag") nil)
+                        (rulisp:manifest-error (e) e))))
+               (is (typep c 'rulisp:manifest-error) "a crate with callbacks loaded")
+               (when c
+                 (is (search "install-c-compiler" (rulisp:manifest-error-message c)))))
+             (signals rulisp:manifest-error
+               (rulisp::ensure-stored-trampoline '(:callback :params (:i64) :result :unit)))
+             (is (zerop (hash-table-count rulisp::*trampolines*))))
+           (is (= 2 (count-words)))
+           (rulisp:reload-crate "inboxfix")
+           (is (= 3 (ib-call "MY-SUB" 10 7)))
+           ;; with its trampolines made natively before the switch, a crate
+           ;; with callbacks reloads too
+           (rulisp:reload-crate "wordbag")
+           (is (= 2 (count-words))))
+      (ext:install-c-compiler))
+    (rulisp:reload-crate "wordbag")
+    (is (= 2 (count-words)))))
