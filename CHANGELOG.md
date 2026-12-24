@@ -36,6 +36,27 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   manifest's text through the macros' expansion, and `\` in a
   constructor's `name = "…"` is refused.
 
+### Changed
+
+- **An `async fn` export is a compile error.** Its call only makes a
+  future, and nothing polls it: with a `()` result it compiled, a call
+  returned NIL and the body never ran, an `on_dump` hook's included. Any
+  other result already failed, with rustc's `mismatched types`; all now
+  get one message that names the way out: keep a runtime in a handle,
+  start the work in one export and wait a capped time for it in another
+  (docs/quickstart.md §5). *What stops compiling and did work*: (1) an
+  async helper inside an exported `impl`, called only from Rust: every
+  fn there is checked, listed in `fns:` or not, so move it to a plain
+  `impl` block; (2) an
+  `async fn` that an attribute under `#[rulisp::export]`, such as
+  `#[tokio::main]`, turns into a plain one: write that attribute above
+  `#[rulisp::export]`, or, for a method, keep the attributed fn in a
+  plain `impl` and call it from an exported plain method.
+- A `()` result is checked to be one. A plain method of an exported
+  trait `impl` with an inherent `async` method of the same name compiled,
+  and its call made and dropped the inherent one's future; it is now
+  rustc's `mismatched types`. Give one of the two another name.
+
 ### Fixed
 
 - A method's shim calls that method by path. A parameter named `this`

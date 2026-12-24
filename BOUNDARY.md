@@ -319,7 +319,7 @@ Legend: **compile-error** = macro check or type-system mechanism · **runtime-ch
 | After a reload two generations export identical names yet stay distinct per wrapper/handle | test | `m6.reload` + `m6.captured-wrapper-gate` (`tests/suite/m1.lisp:245,259`) |
 | Each cdylib statically links its own rulisp-runtime copy: last-error TLS and allocator pairing per library | test | `v04.last-error-is-per-library` (`tests/suite/v04.lisp`): concurrent failures in wordbag and rx never cross |
 | `abi_version()` is checked first, before the manifest is read; must equal 1 | runtime-check | `lisp/src/crate.lisp:304-315` (`%open-and-verify`) |
-| `manifest()` is a static permanent borrow (`'static str` behind OnceLock/static) | compile-error | `crates/rulisp-macros/src/lib.rs:1505-1537`; oracle `tests/m1-handwritten/src/lib.rs:18,38-43` |
+| `manifest()` is a static permanent borrow (`'static str` behind OnceLock/static) | compile-error | `crates/rulisp-macros/src/lib.rs:1514-1546`; oracle `tests/m1-handwritten/src/lib.rs:18,38-43` |
 | Caller copies the manifest and never frees it | runtime-check | `lisp/src/crate.lisp:329-338` (`%read-library-manifest`: copies, no dealloc) |
 | `last_error` and `dealloc` entry points exist per library (resolved at load) | runtime-check | `lisp/src/crate.lisp:352-353` (resolve signals `manifest-error` if missing) |
 | **§2 — Status codes** | | |
@@ -347,7 +347,7 @@ Legend: **compile-error** = macro check or type-system mechanism · **runtime-ch
 | Lisp→Rust: borrowed for the duration of the call (dynamic-extent pin/copy) | runtime-check | `lisp/src/ffi.lisp:213-238,267-273` (`call-with-bytes-arg` / `call-with-utf8-arg`) |
 | Lending a buffer never stops the world (CCL's pin is `without-gcing`, so it copies) | test | `v05.pin-does-not-stop-the-world` (`tests/suite/v05.lisp`) on SBCL, CCL and ECL; `%call-with-copied-buffer` (`lisp/src/ffi.lisp`, `#+ccl`) |
 | Rust validates UTF-8; failure → status 3 | runtime-check | `crates/rulisp-runtime/src/lib.rs:157-174` (`str_arg`) |
-| Retention layer 1: macro rejects any explicit lifetime in an export signature | compile-error | `crates/rulisp-macros/src/lib.rs:145-186,1105-1114`; pinned by `crates/rulisp/tests/ui/static_lifetime.rs` (trybuild) |
+| Retention layer 1: macro rejects any explicit lifetime in an export signature | compile-error | `crates/rulisp-macros/src/lib.rs:145-186,1114-1123`; pinned by `crates/rulisp/tests/ui/static_lifetime.rs` (trybuild) |
 | Retention layer 2: borrowing helpers pin the returned lifetime to a per-call ShimFrame | compile-error | `crates/rulisp-runtime/src/lib.rs:139-174` (`ShimFrame` + `str_arg<'a>(&'a ShimFrame)`) |
 | Both layers cover byte buffers, scalar slices, handle references and borrowed callbacks | compile-error | `crates/rulisp-runtime/src/lib.rs:214-284`; `crates/rulisp/src/lib.rs:254-269`; `ui/static_lifetime.rs:22-56` |
 | Rust→Lisp: Lisp copies then releases exactly once via the owning library's `dealloc(ptr,len,1)` | test | `m3.string-allocations` (`tests/suite/m1.lisp:110-117`); `v02.bytes-alloc-pairing` (`tests/suite/v02.lisp:33-39`) |
@@ -356,11 +356,11 @@ Legend: **compile-error** = macro check or type-system mechanism · **runtime-ch
 | len-0 dangling pointer never dereferenced; size-0 dealloc is a no-op | runtime-check | `lisp/src/ffi.lisp:171-181,203-211,328-335`; `crates/rulisp-runtime/src/lib.rs:251-254` |
 | Never libc free/another library's dealloc; gen-N buffers freed via gen N's dealloc across reloads | test | `m4h.reload-under-load` (`tests/suite/m4.lisp`): threads round-trip strings across three live reloads and every generation's allocation counter returns to zero; mechanism `lisp/src/codegen.lisp` (immutable gen-ctx captures dealloc-ptr) |
 | **§5 — Handles** | | |
-| Handle is `void*` = `Box::into_raw(Box<T>)`; constructors return it via `void **out` | runtime-check | `crates/rulisp-runtime/src/lib.rs:268-270` (`handle_new`); `crates/rulisp-macros/src/lib.rs:719-722` (`out: *mut *mut c_void`; since 0.8.2 the value is bound to the handle type the manifest names, a bare `Self` read as the impl's type, so an `async` constructor's future and a value behind a `Result` alias that swaps its parameters are compile errors: trybuild `crates/rulisp/tests/ui/async_ctor.rs`, `ctor_result_alias.rs`). |
+| Handle is `void*` = `Box::into_raw(Box<T>)`; constructors return it via `void **out` | runtime-check | `crates/rulisp-runtime/src/lib.rs:268-270` (`handle_new`); `crates/rulisp-macros/src/lib.rs:719-722` (`out: *mut *mut c_void`; since 0.8.2 the value is bound to the handle type the manifest names, a bare `Self` read as the impl's type, so a value behind a `Result` alias that swaps its parameters is a compile error: trybuild `crates/rulisp/tests/ui/ctor_result_alias.rs`; an `async` constructor is refused with every other `async fn`: `async_ctor.rs`). |
 | The type a handle's name stands for is the one `module!` lists; metadata is the macros' own and this crate's | compile-error | `crates/rulisp-runtime/src/meta.rs` (`Export`, `Lists`, `own_export`); trybuild `crates/rulisp/tests/ui/handle_type_by_hand.rs`, `handle_foreign.rs`, `handle_unlisted.rs`, `handle_meta_by_hand.rs`, `fn_meta_by_hand.rs`, `foreign_handle_listed.rs`, `foreign_fn_listed.rs`, `foreign_same_prefix.rs` |
 | A scalar in a signature is the primitive of its name; flags are one byte | compile-error | `crates/rulisp/tests/ui/scalar_name.rs`; `crates/rulisp/tests/shims.rs` (`flags_are_one_byte`) |
 | Method shims reborrow `const void*` → `&T` | runtime-check | `crates/rulisp-runtime/src/lib.rs:278-284` (`handle_ref`); `crates/rulisp-macros/src/lib.rs:611-624` |
-| No `&mut` across the boundary and no by-value consumption | compile-error | `crates/rulisp-macros/src/lib.rs:192-198` (&mut param), `1115-1134` (&mut/by-value self); `crates/rulisp/tests/ui/mut_self.rs` |
+| No `&mut` across the boundary and no by-value consumption | compile-error | `crates/rulisp-macros/src/lib.rs:192-198` (&mut param), `1124-1143` (&mut/by-value self); `crates/rulisp/tests/ui/mut_self.rs` |
 | `T: Send + Sync + 'static` enforced at compile time (HandleType supertrait bounds) | compile-error | `crates/rulisp/src/lib.rs:111`; impl emitted at `crates/rulisp-macros/src/lib.rs:990-996`; `crates/rulisp/tests/ui/non_send_handle.rs` |
 | Free shim: NULL is a no-op | runtime-check | `crates/rulisp-runtime/src/lib.rs:290-297` (`handle_free` null check) |
 | A non-NULL double free is undefined behavior at the C level | UB-by-design | `BOUNDARY.md:93-95`; safety contract `crates/rulisp-runtime/src/lib.rs:286-289` |
@@ -396,7 +396,7 @@ Legend: **compile-error** = macro check or type-system mechanism · **runtime-ch
 | **§8 — Panics and non-local exits** | | |
 | Every shim body runs under `catch_unwind`; a panic maps to status 2 | runtime-check | `crates/rulisp-runtime/src/lib.rs:114-129` (`rt::shim`); every generated shim wrapped `crates/rulisp-macros/src/lib.rs:815-825`; test `m1.panic` |
 | `panic = "abort"` builds are rejected at compile time (`compile_error!` in rulisp-runtime) | compile-error | `crates/rulisp-runtime/src/lib.rs:11-17`; proven non-vacuous by `m1.panic-abort-guard` (`tests/suite/m1.lisp:65-81`) |
-| Shims are `extern "C"` not `"C-unwind"`: an escaped panic aborts rather than corrupting the caller | runtime-check | `crates/rulisp-macros/src/lib.rs:817,1013,1526-1553` (all shims/entry points `extern "C"`; abort-on-escape is rustc's extern-C backstop) |
+| Shims are `extern "C"` not `"C-unwind"`: an escaped panic aborts rather than corrupting the caller | runtime-check | `crates/rulisp-macros/src/lib.rs:817,1013,1535-1562` (all shims/entry points `extern "C"`; abort-on-escape is rustc's extern-C backstop) |
 | Poisoned mutexes after a caught panic are the glue crate's own concern (rulisp adds no mitigation) | UB-by-design | `BOUNDARY.md:192-194` |
 | Subsequent `.lock().unwrap()` on a poisoned mutex panics, is caught, reported as status 2 | test | `v04.poisoned-mutex-reports-panic` (`tests/suite/v04.lisp:74-89`; oracle `word_bag_poison` `tests/m1-handwritten/src/lib.rs:475-482`) |
 | **§9 — Reload and unloading** | | |

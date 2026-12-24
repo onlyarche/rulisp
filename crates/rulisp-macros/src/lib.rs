@@ -687,7 +687,7 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
     // written through them; the shim's caller passes each one valid for that
     // write, and each is written once, on the success path only.
     let (out_params, write_ok) = match &f.result {
-        RTy::Unit => (quote! {}, quote! { let _ = __v; }),
+        RTy::Unit => (quote! {}, quote! { let () = __v; }), // `()`, not a future an async namesake made
         RTy::Scalar { ty, .. } => (
             quote! { out: *mut #ty, },
             quote! { unsafe { *out = __v }; },
@@ -716,7 +716,7 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
                 }
             },
         ),
-        RTy::Handle(p) => ( // box only the type the manifest names: an async constructor's future is not it
+        RTy::Handle(p) => ( // box only the type the manifest names: a `Result` alias can hide another
             quote! { out: *mut *mut ::std::ffi::c_void, },
             { let d = match &f.call { CallKind::Ctor { self_ty, .. } if p.is_ident("Self") => quote! { #self_ty }, _ => quote! { #p } }; quote! { let __v: #d = __v; unsafe { *out = ::rulisp::runtime::handle_new(__v) }; } },
         ),
@@ -1056,7 +1056,7 @@ pub fn handle(_attr: TokenStream, item: TokenStream) -> TokenStream {
 ///
 /// Anything else — an unknown key, a non-string name, a name that would
 /// not read as one Lisp symbol, `name` on a non-constructor, a constructor
-/// taking `&self`, `&mut self`, by-value `self` — is a compile error.
+/// taking `&self`, `&mut self`, by-value `self`, `async fn` — is a compile error.
 ///
 /// # The type vocabulary (closed; BOUNDARY.md §11)
 ///
@@ -1098,6 +1098,15 @@ pub fn export(_attr: TokenStream, item: TokenStream) -> TokenStream {
 }
 
 fn fn_params(sig: &syn::Signature, self_ty: Option<&Path>) -> Result<Vec<(String, PTy)>, Error> {
+    if let Some(a) = &sig.asyncness {
+        return Err(Error::new(
+            a.span(),
+            "rulisp: an async fn cannot be exported — its call only makes a future, \
+             and nothing polls it. Export plain fns and keep a runtime in a handle: \
+             one export starts the work, another waits a capped time for it \
+             (BOUNDARY.md §7)",
+        ));
+    }
     let mut params = Vec::new();
     for input in &sig.inputs {
         match input {
@@ -1409,7 +1418,7 @@ fn meta_path(p: &Path) -> Result<TokenStream2, Error> {
 /// ```
 ///
 /// The registry is explicit by design: a function missing from `fns` is
-/// simply not exported, and a typo there is a compile error (unresolved
+/// not in the library (its signature is checked all the same), and a typo there is a compile error (unresolved
 /// constant). `on_dump` must name a zero-argument fn that also appears
 /// in `fns`; the loader calls it before `save-lisp-and-die` so a crate
 /// that owns threads can quiesce them (BOUNDARY.md §10).

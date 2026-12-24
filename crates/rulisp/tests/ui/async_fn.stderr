@@ -1,0 +1,5 @@
+error: rulisp: an async fn cannot be exported — its call only makes a future, and nothing polls it. Export plain fns and keep a runtime in a handle: one export starts the work, another waits a capped time for it (BOUNDARY.md §7)
+ --> tests/ui/async_fn.rs:6:5
+  |
+6 | pub async fn shutdown_all() {}
+  |     ^^^^^
