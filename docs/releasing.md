@@ -18,7 +18,8 @@ worked; each has a check, so a slip is caught before the next step.
    `Cargo.lock`, which is committed. The standalone fixtures
    pin rulisp by path in their own locks: run `cargo update -p rulisp`
    with `--manifest-path tests/m1-handwritten/Cargo.toml` and with
-   `--manifest-path tests/inbox-fixture/Cargo.toml`, and commit both.
+   `--manifest-path tests/inbox-fixture/Cargo.toml` and
+   `tests/token-fixture/Cargo.toml`, and commit all three.
 2. **CHANGELOG.** Rename `## Unreleased (…)` to `## X.Y.Z — YYYY-MM-DD`.
    The release workflow takes that section, verbatim, as the GitHub
    Release body — and fails if it cannot find it.
@@ -129,7 +130,10 @@ worked; each has a check, so a slip is caught before the next step.
    `.github/workflows/ci.yml` `make compat PREV=vX.Y.Z` with the step
    name above it, and both `gh release download vX.Y.Z` lines (x86-64
    and aarch64) — they compare every push against the last release, so
-   they cannot be moved at step 1. In the same file, set the Rust API
+   they cannot be moved at step 1. With the pin on it, the release just
+   made knows the tokens it added: move the exports of
+   tests/token-fixture into `*old-vocabulary*` in
+   tests/compat/new-tokens.lisp. In ci.yml, set the Rust API
    gate's `release-type` — and the word in its step name and in the
    comment above it — to the kind of release the cycle being opened
    is: `patch` for a patch cycle, `minor` for a minor

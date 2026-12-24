@@ -70,7 +70,8 @@ doc:
 	$(CARGO) test --doc -p rulisp
 
 # docs/stability.md §8 criterion 3, checked (Linux): the previous release's
-# loader loads the tree's crate (forward); every export the previous
+# loader loads the tree's crate (forward) and refuses each type token added
+# since (tests/compat/new-tokens.lisp); every export the previous
 # release had is still in this tree's Lisp API golden with the same kind,
 # superclasses and lambda list (tests/compat/api-subset.lisp — additions
 # pass, a removal or a changed signature fails by name); and the previous
@@ -86,12 +87,15 @@ PREV ?= v0.8.2
 COMPAT := $(CURDIR)/target/compat
 compat:
 	$(CARGO) build -p wordbag
+	$(CARGO) build --locked --manifest-path tests/token-fixture/Cargo.toml
 	rm -rf $(COMPAT) && mkdir -p $(COMPAT)/loader $(COMPAT)/tree
 	git archive $(PREV) lisp | tar -x -C $(COMPAT)/loader
 	RULISP_PREV=$(PREV) RULISP_PREV_LISP=$(COMPAT)/loader/lisp/ \
 	  RULISP_ARTIFACT=$(CURDIR)/target/debug/libwordbag.so \
+	  RULISP_TOKENS=$(CURDIR)/tests/token-fixture/target/debug/libtokfix.so \
 	  $(SBCL) --non-interactive --load tests/compat/old-loader.lisp 2>&1 | tee $(COMPAT)/old-loader.log
 	grep -q "OLD-LOADER-OK Hello, $(PREV) loader!" $(COMPAT)/old-loader.log
+	grep -q "^NEW-TOKENS-OK " $(COMPAT)/old-loader.log
 	git archive $(PREV) | tar -x -C $(COMPAT)/tree
 	cp lisp/src/*.lisp $(COMPAT)/tree/lisp/src/
 	mv $(COMPAT)/tree/lisp/rulisp.asd $(COMPAT)/tree/lisp/rulisp.asd.orig
@@ -154,6 +158,7 @@ test-ccl:
 #   tests/m1-handwritten/target     the ABI oracle (test-m2)
 #   tests/abi-fixture/target        v06.abi-mismatch-refused
 #   tests/inbox-fixture/target      the v09 suite (rulisp::Inbox)
+#   tests/token-fixture/target      compat (type tokens the last release lacks)
 #   tests/wasm-guests/rust-guest/target   only if you rebuilt the Rust guest
 #   tools/audit-fixture/target      the audit self-test
 #   tests/ecl-program/…             the program-op executable, its generated
@@ -163,7 +168,8 @@ clean:
 	$(CARGO) clean
 	rm -rf examples/*/target examples/*/target-abort-check \
 	       tests/m1-handwritten/target tests/m1-handwritten/target-abort-check \
-	       tests/abi-fixture/target tests/inbox-fixture/target tools/audit-fixture/target \
+	       tests/abi-fixture/target tests/inbox-fixture/target \
+	       tests/token-fixture/target tools/audit-fixture/target \
 	       tests/wasm-guests/rust-guest/target \
 	       tests/ecl-program/rulisp-ecl-smoke tests/ecl-program/rulisp-ecl-smoke.asd \
 	       ecl-program-*.log

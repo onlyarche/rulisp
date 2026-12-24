@@ -2,7 +2,8 @@
 ;;; §8 criterion 3, forward direction. Run by `make compat` with
 ;;;   RULISP_PREV      the previous release's tag (a label in the marker),
 ;;;   RULISP_PREV_LISP its archived lisp/ directory (git archive <tag> lisp),
-;;;   RULISP_ARTIFACT  the wordbag artifact this tree just built.
+;;;   RULISP_ARTIFACT  the wordbag artifact this tree just built,
+;;;   RULISP_TOKENS    the tests/token-fixture one, for new-tokens.lisp.
 ;;; Any warning other than rulisp-version-skew — which an older loader may
 ;;; not export, hence find-symbol — is an error: a manifest key the old
 ;;; loader cannot ignore, a renamed wire symbol or a schema bump shows up
@@ -44,5 +45,8 @@
   (assert (eq t (rulisp:free bag))))
 (assert (handler-case (progn (funcall (wb "ALWAYS-PANIC")) nil)
           (rulisp:rust-panic () t)))
+
+(load (merge-pathnames "new-tokens.lisp" *load-truename*))
+
 (format t "~&OLD-LOADER-OK ~A~%" (funcall (wb "GREET") (format nil "~A loader" *prev*)))
 (uiop:quit 0)

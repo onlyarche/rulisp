@@ -40,7 +40,7 @@ byte gates `fx.golden-manifest` and `manifest_matches_golden`; and
 
 The previous release is the yardstick, on every push: `make compat` in
 the SBCL/Linux CI job loads this tree's crate with the previous release's
-loader, checks that every export the previous release had is still in
+loader, checks that it refuses each type token added since (§7) and that every export the previous release had is still in
 this tree's Lisp API golden with the same kind, superclasses and lambda
 list (`tests/compat/api-subset.lisp` — an addition passes, a removal or
 a changed signature fails by name), and runs the previous release's test
@@ -166,6 +166,15 @@ of the v0.5 plan applies this rule and adds the informational
 `:rulisp-version` key with a `style-warning` on loader/crate skew;
 `:on-dump` keeps `:schema` 1 because raising it retroactively would refuse
 every 0.5 crate on the 0.4.0 loaders that support it fully.)
+
+A new **type token** needs no bump. It stands where an older loader reads
+a `:type` or a `:result`, the vocabulary there is closed (BOUNDARY §11),
+and so that loader refuses the crate with a `manifest-error`, before any
+export is called. This holds only for what the older
+loader does refuse: a token it accepts with another meaning is a change
+of wire, and anything carried in a key is under the rule above.
+`make compat` shows the previous release's loader each new token
+(`tests/compat/new-tokens.lisp`).
 
 ## 8. What 1.0 promises, and its exit criteria
 

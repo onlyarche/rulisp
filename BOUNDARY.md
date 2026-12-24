@@ -280,7 +280,7 @@ Differences from the borrowed form:
   `:bytes` (added in 0.2, wire-additive on ABI 1) uses the exact `:string`
   convention — borrowed `(ptr,len)` in, owned + dealloc'd out, empty
   transfer at len 0 — minus UTF-8 validation; Rust sees `&[u8]` in and
-  returns `Vec<u8>`.
+  returns `Vec<u8>`. A new token raises no `:schema`: the vocabulary is closed, so an older loader refuses the crate with a `manifest-error` at the token, before any export is called (docs/stability.md §7).
 
 - **Key classes (0.5).** A new manifest key is an *enhancement* — an
   older loader that ignores it still runs the crate correctly — or
@@ -425,7 +425,7 @@ Legend: **compile-error** = macro check or type-system mechanism · **runtime-ch
 | `:errors` names become condition classes, subclasses of `rulisp:rust-error` | test | `m3.typed-conditions` (`tests/suite/m3.lisp:11-28`); mechanism `lisp/src/crate.lisp:359-361,443-445` |
 | Load-bearing keys raise `:schema`; enhancement keys ride the ignore rule; a newer crate warns `rulisp-version-skew` on an older loader | test | `v05.newer-rulisp-warns` (`tests/suite/v05.lisp`); `%check-rulisp-version` (`lisp/src/manifest.lisp`); rule text §11 |
 | Unknown keys are ignored everywhere; additive evolution is free | test | `fx.unknown-keys-ignored` (`tests/suite/m2.lisp:68-72`); getf-based parsing ignores by construction |
-| Type vocabulary is closed: tokens outside it signal `manifest-error` at binding generation | runtime-check | `lisp/src/codegen.lisp:40-42,80-86,173-181`; test `fx.partial-generation-ban` (`m2.lisp:107-129`); macro side: trybuild `ui/bad_type.rs` |
+| Type vocabulary is closed: tokens outside it signal `manifest-error` at binding generation | runtime-check | `lisp/src/codegen.lisp:40-42,80-86,173-181`; test `fx.partial-generation-ban` (`m2.lisp:107-129`); macro side: trybuild `ui/bad_type.rs`; the previous release's loader refuses each token added since: `make compat` (`tests/compat/new-tokens.lisp`) |
 | `(:option T)`: leading uint8 present flag; value meaningful only when present; Lisp NIL ↔ None | test | `v02.option-result` + `v02.option-param` (`tests/suite/v02.lisp:52-62`); mechanism `codegen.lisp:280-301,462-483`, `ffi.lisp:275-285` |
 | `(:option T)` with `:bool` inner is rejected (nil ambiguity) | compile-error | `crates/rulisp-macros/src/lib.rs:250-254` (param), `385-389` (result) |
 | `(:option :bool)` rejected by the loader too (hand-written manifests) | runtime-check | `option-inner` (`lisp/src/codegen.lisp`), both param and result branches; test `v04.option-bool-rejected-by-the-loader` |

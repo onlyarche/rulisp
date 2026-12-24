@@ -1,0 +1,17 @@
+[package]
+name = "tokfix"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "The exports that use a type token the previous release's loader does not know (tests/compat/new-tokens.lisp)"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+rulisp = { path = "../../crates/rulisp" }
+
+# standalone, like tests/inbox-fixture: wordbag must stay byte-identical to
+# the hand-written oracle (tests/m1-handwritten), and it is the crate the
+# previous release's loader has to load
+[workspace]
