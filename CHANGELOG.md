@@ -36,8 +36,24 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
   manifest's text through the macros' expansion, and `\` in a
   constructor's `name = "…"` is refused.
 
+### Added
+
+- **`#[rulisp::export(name = "my-add")]` names a free fn's export**, and
+  `#[rulisp(name = "…")]` a method's, as it already did beside
+  `constructor`. It is the Lisp name; the C symbol keeps the Rust one.
+  *Breaks a crate that already wrote it*: `export`'s arguments were
+  dropped unread, so such an export kept its derived name and now gets
+  the one it asked for.
+
 ### Changed
 
+- **An argument with no meaning is a compile error**: an unknown key in
+  `#[rulisp::export(…)]`, any argument to it on an `impl` block, any
+  argument to `#[rulisp::handle]`, all ignored until now. A `name` given
+  twice is refused too, and so are `,`, a backquote and
+  control characters in one, which do not read as part of a symbol.
+- Two exports whose Lisp names differ only in case are refused at load
+  as duplicates: names are interned in upper case, so one hid the other.
 - **An `async fn` export is a compile error.** Its call only makes a
   future, and nothing polls it: with a `()` result it compiled, a call
   returned NIL and the body never ran, an `on_dump` hook's included. Any
@@ -59,6 +75,13 @@ system. The C ABI has its own version, checked at load time: **ABI 1 since
 
 ### Fixed
 
+- A parameter may have any name. One named like a local of the shim
+  (`out`, or `x_ptr` beside a `&str` called `x`) or like the exported fn
+  itself, and a fn named `out`, failed to build with an error about
+  generated code.
+- Raw identifiers: a fn, method, handle or error type named `r#…` gives
+  its name without the `r#`. A fn, method or handle type made the macro
+  panic; a parameter showed as `r#type` in the Lisp docstring.
 - A method's shim calls that method by path. A parameter named `this`
   took the receiver's place, and a method that `#[cfg]` removed could
   fall through `Deref` to another of its name.

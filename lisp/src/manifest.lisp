@@ -196,10 +196,10 @@ names are derived from the impl type, so two #[rulisp(constructor)] fns on
 one type both compute make-<type>.)"
   (let ((seen (make-hash-table :test 'equal)))
     (dolist (s specs specs)
-      (let* ((name (funcall lisp-name-of s))
+      (let* ((name (string-upcase (funcall lisp-name-of s))) ; as interned
              (prior (gethash name seen)))
         (when prior
           (error 'manifest-error
                  :message (format nil "duplicate ~A lisp name ~S (~A and ~A)"
-                                  what name prior (funcall rust-name-of s))))
+                                  what (funcall lisp-name-of s) prior (funcall rust-name-of s))))
         (setf (gethash name seen) (funcall rust-name-of s))))))

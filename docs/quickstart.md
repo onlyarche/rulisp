@@ -95,7 +95,9 @@ rulisp::module! {
 
 Naming is mechanical: `Regex::new` (a constructor) becomes `rx:make-regex`,
 methods become `rx:regex-is-match` etc., free fns keep their kebab-cased
-name. What the macros add for you: panic catching in every shim, UTF-8
+name. `#[rulisp::export(name = "my-add")]` on a free fn, or
+`#[rulisp(name = "…")]` on a method, gives another Lisp name.
+What the macros add for you: panic catching in every shim, UTF-8
 `(ptr,len)` string passing, opaque-handle lifecycle with GC finalizers,
 error → condition mapping, and the embedded manifest the Lisp side reads.
 A second constructor on the same type needs its own name —

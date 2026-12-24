@@ -101,6 +101,14 @@ type both compute make-<type>.)"
      "(:rulisp-manifest :schema 1 :abi 1 :crate \"x\" :prefix \"x_rulisp_\"
        :handles ((:handle :rust-name \"A\" :lisp-name \"thing\" :free \"a_free\")
                  (:handle :rust-name \"B\" :lisp-name \"thing\" :free \"b_free\")))"))
+  ;; names are interned in upper case, so case alone does not tell two apart
+  (signals rulisp:manifest-error
+    (rulisp::parse-manifest
+     "(:rulisp-manifest :schema 1 :abi 1 :crate \"x\" :prefix \"x_rulisp_\"
+       :functions ((:fn :rust-name \"a\" :lisp-name \"my-add\" :symbol \"a\"
+                    :params () :result :i64 :error nil)
+                   (:fn :rust-name \"b\" :lisp-name \"My-Add\" :symbol \"b\"
+                    :params () :result :i64 :error nil)))"))
   ;; distinct names still parse
   (is (rulisp::parse-manifest
        "(:rulisp-manifest :schema 1 :abi 1 :crate \"x\" :prefix \"x_rulisp_\"

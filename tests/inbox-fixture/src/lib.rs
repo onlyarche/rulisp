@@ -93,8 +93,23 @@ pub fn panic_non_string() {
     std::panic::panic_any(7u8);
 }
 
+/// Exported under a name that is not its Rust one, which is a keyword, as
+/// one parameter's is; the other's was a local of the shim up to 0.8.2.
+#[rulisp::export(name = "my-sub")]
+pub fn r#do(out: i64, r#in: i64) -> i64 {
+    out - r#in
+}
+
+#[rulisp::export]
+impl Ticker {
+    #[rulisp(name = "ticker-idle-p")]
+    pub fn is_idle(&self) -> bool {
+        self.inbox.is_empty()
+    }
+}
+
 rulisp::module! {
     name: "inboxfix",
     handles: [Ticker],
-    fns: [Ticker::new, Ticker::next, Ticker::dropped, Ticker::pending, producers_live, panic_non_string],
+    fns: [Ticker::new, Ticker::next, Ticker::dropped, Ticker::pending, producers_live, panic_non_string, r#do, Ticker::is_idle],
 }

@@ -1,0 +1,62 @@
+error: rulisp: #[rulisp::handle] takes no argument
+ --> tests/ui/export_args.rs:5:18
+  |
+5 | #[rulisp::handle(name = "bag")]
+  |                  ^^^^^^^^^^^^
+
+error: rulisp: unknown argument — expected `name = "…"`
+  --> tests/ui/export_args.rs:11:18
+   |
+11 | #[rulisp::export(nmae = "my-add")]
+   |                  ^^^^
+
+error: rulisp: `name` must be a non-empty Lisp symbol name without whitespace or reader syntax (e.g. "make-bag-from")
+  --> tests/ui/export_args.rs:14:25
+   |
+14 | #[rulisp::export(name = "has space")]
+   |                         ^^^^^^^^^^^
+
+error: rulisp: `name` is given twice
+  --> tests/ui/export_args.rs:17:30
+   |
+17 | #[rulisp::export(name = "a", name = "b")]
+   |                              ^^^^
+
+error: rulisp: #[rulisp::export] takes no argument on an impl block — #[rulisp(name = "…")] on a method names that method
+  --> tests/ui/export_args.rs:20:18
+   |
+20 | #[rulisp::export(name = "bag")]
+   |                  ^^^^^^^^^^^^
+
+error: rulisp: `name` must be a non-empty Lisp symbol name without whitespace or reader syntax (e.g. "make-bag-from")
+  --> tests/ui/export_args.rs:27:21
+   |
+27 |     #[rulisp(name = "a,b")]
+   |                     ^^^^^
+
+error: rulisp: `name` must be a non-empty Lisp symbol name without whitespace or reader syntax (e.g. "make-bag-from")
+  --> tests/ui/export_args.rs:31:25
+   |
+31 | #[rulisp::export(name = "a`b")]
+   |                         ^^^^^
+
+error: rulisp: empty attribute — expected `constructor`, `name = "…"` or both
+  --> tests/ui/export_args.rs:36:5
+   |
+36 |     #[rulisp()]
+   |     ^
+
+error: rulisp: a method is exported by #[rulisp::export] on its impl block, and named by #[rulisp(name = "…")]
+  --> tests/ui/export_args.rs:44:14
+   |
+44 |     pub fn c(&self) {}
+   |              ^
+
+error[E0599]: no associated function or constant named `c` found for struct `Bag` in the current scope
+  --> tests/ui/export_args.rs:44:12
+   |
+ 9 | pub struct Bag;
+   | -------------- associated function or constant `c` not found for this struct
+...
+44 |     pub fn c(&self) {}
+   |            ^ associated function or constant not found in `Bag`

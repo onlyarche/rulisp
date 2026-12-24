@@ -130,3 +130,17 @@ text: there is no string to carry. The crate keeps working afterwards."
       (is (equal "panic (non-string payload)" (rulisp:rust-panic-message c)))
       (is (equal "inboxfix:panic-non-string" (rulisp:rust-panic-function-name c)))))
   (is (integerp (ib-call "PRODUCERS-LIVE"))))
+
+(test v09.name-attribute-names-the-export
+  "#[rulisp::export(name = …)] on a fn and #[rulisp(name = …)] on a method
+are the Lisp names, and the derived ones are not there."
+  (ensure-inbox)
+  (is (= 3 (ib-call "MY-SUB" 10 7)))
+  (is (null (find-symbol "DO" "INBOXFIX")))
+  (let ((ticker (ib-call "MAKE-TICKER" 0 1 8)))
+    (unwind-protect (is (eq t (ib-call "TICKER-IDLE-P" ticker)))
+      (rulisp:free ticker)))
+  (is (null (find-symbol "TICKER-IS-IDLE" "INBOXFIX")))
+  (let ((doc (documentation (find-symbol "MY-SUB" "INBOXFIX") 'function)))
+    (is (search "(inboxfix:my-sub out in)" doc) "~A" doc)
+    (is (search "Rust: do(" doc) "~A" doc)))

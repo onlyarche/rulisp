@@ -27,15 +27,6 @@ impl Bag {
     }
 }
 
-// name is only meaningful on a constructor
-#[rulisp::export]
-impl Bag {
-    #[rulisp(name = "bag-len")]
-    pub fn c(&self) -> i64 {
-        *self.n.lock().unwrap()
-    }
-}
-
 // unknown keys are errors, not silently ignored
 #[rulisp::export]
 impl Bag {

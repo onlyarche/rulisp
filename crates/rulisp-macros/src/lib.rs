@@ -10,7 +10,9 @@ use std::hash::{Hash, Hasher};
 use proc_macro::TokenStream;
 use proc_macro2::TokenStream as TokenStream2;
 use quote::{format_ident, quote, quote_spanned};
-use syn::parse::{Parse, ParseStream};
+use syn::ext::IdentExt;
+use syn::meta::ParseNestedMeta;
+use syn::parse::{Parse, ParseStream, Parser};
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::{
@@ -432,7 +434,7 @@ fn split_result(rt: &ReturnType) -> (Option<Type>, Option<String>) {
                                 .path
                                 .segments
                                 .last()
-                                .map(|s| s.ident.to_string())
+                                .map(|s| s.ident.unraw().to_string())
                                 .unwrap_or_default(),
                             _ => String::new(),
                         };
@@ -510,12 +512,14 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
     let mut self_expr: Option<TokenStream2> = None;
     let mut has_callback = false;
 
-    for (name, pty) in &f.params {
+    for (i, (name, pty)) in f.params.iter().enumerate() {
         let is_self = name == "self";
+        // not the parameter's own name: it could be another local's
+        // (`out`, `x_ptr`), or the exported fn's, which the call would miss
         let ident = if is_self {
             format_ident!("__this")
         } else {
-            format_ident!("{}", name)
+            format_ident!("__a{}", i)
         };
         match pty {
             PTy::Scalar { ty, .. } => {
@@ -689,88 +693,88 @@ fn gen_fn(f: &ExportedFn) -> Result<TokenStream2, Error> {
     let (out_params, write_ok) = match &f.result {
         RTy::Unit => (quote! {}, quote! { let () = __v; }), // `()`, not a future an async namesake made
         RTy::Scalar { ty, .. } => (
-            quote! { out: *mut #ty, },
-            quote! { unsafe { *out = __v }; },
+            quote! { __out: *mut #ty, },
+            quote! { unsafe { *__out = __v }; },
         ),
         RTy::Bool => (
-            quote! { out: *mut #u8, },
-            quote! { unsafe { *out = if __v { 1 } else { 0 } }; },
+            quote! { __out: *mut #u8, },
+            quote! { unsafe { *__out = if __v { 1 } else { 0 } }; },
         ),
         RTy::Str => (
-            quote! { out_ptr: *mut *mut #u8, out_len: *mut #usize, },
+            quote! { __out_ptr: *mut *mut #u8, __out_len: *mut #usize, },
             quote! {
                 let (__p, __l) = ::rulisp::runtime::string_into_raw(__v);
                 unsafe {
-                    *out_ptr = __p;
-                    *out_len = __l;
+                    *__out_ptr = __p;
+                    *__out_len = __l;
                 }
             },
         ),
         RTy::Bytes => (
-            quote! { out_ptr: *mut *mut #u8, out_len: *mut #usize, },
+            quote! { __out_ptr: *mut *mut #u8, __out_len: *mut #usize, },
             quote! {
                 let (__p, __l) = ::rulisp::runtime::bytes_into_raw(__v);
                 unsafe {
-                    *out_ptr = __p;
-                    *out_len = __l;
+                    *__out_ptr = __p;
+                    *__out_len = __l;
                 }
             },
         ),
         RTy::Handle(p) => ( // box only the type the manifest names: a `Result` alias can hide another
-            quote! { out: *mut *mut ::std::ffi::c_void, },
-            { let d = match &f.call { CallKind::Ctor { self_ty, .. } if p.is_ident("Self") => quote! { #self_ty }, _ => quote! { #p } }; quote! { let __v: #d = __v; unsafe { *out = ::rulisp::runtime::handle_new(__v) }; } },
+            quote! { __out: *mut *mut ::std::ffi::c_void, },
+            { let d = match &f.call { CallKind::Ctor { self_ty, .. } if p.is_ident("Self") => quote! { #self_ty }, _ => quote! { #p } }; quote! { let __v: #d = __v; unsafe { *__out = ::rulisp::runtime::handle_new(__v) }; } },
         ),
         RTy::VecScalar { ty, .. } => (
-            quote! { out_ptr: *mut *mut #ty, out_len: *mut #usize, },
+            quote! { __out_ptr: *mut *mut #ty, __out_len: *mut #usize, },
             quote! {
                 let (__p, __l) = ::rulisp::runtime::vec_into_raw(__v);
                 unsafe {
-                    *out_ptr = __p;
-                    *out_len = __l;
+                    *__out_ptr = __p;
+                    *__out_len = __l;
                 }
             },
         ),
         RTy::OptionScalar { ty, .. } => (
-            quote! { some_out: *mut #u8, out: *mut #ty, },
+            quote! { __some_out: *mut #u8, __out: *mut #ty, },
             quote! {
                 match __v {
                     Some(__x) => unsafe {
-                        *some_out = 1;
-                        *out = __x;
+                        *__some_out = 1;
+                        *__out = __x;
                     },
-                    None => unsafe { *some_out = 0 },
+                    None => unsafe { *__some_out = 0 },
                 }
             },
         ),
         RTy::OptionStr => (
-            quote! { some_out: *mut #u8, out_ptr: *mut *mut #u8, out_len: *mut #usize, },
+            quote! { __some_out: *mut #u8, __out_ptr: *mut *mut #u8, __out_len: *mut #usize, },
             quote! {
                 match __v {
                     Some(__s) => {
                         let (__p, __l) = ::rulisp::runtime::string_into_raw(__s);
                         unsafe {
-                            *some_out = 1;
-                            *out_ptr = __p;
-                            *out_len = __l;
+                            *__some_out = 1;
+                            *__out_ptr = __p;
+                            *__out_len = __l;
                         }
                     }
-                    None => unsafe { *some_out = 0 },
+                    None => unsafe { *__some_out = 0 },
                 }
             },
         ),
         RTy::OptionBytes => (
-            quote! { some_out: *mut #u8, out_ptr: *mut *mut #u8, out_len: *mut #usize, },
+            quote! { __some_out: *mut #u8, __out_ptr: *mut *mut #u8, __out_len: *mut #usize, },
             quote! {
                 match __v {
                     Some(__b) => {
                         let (__p, __l) = ::rulisp::runtime::bytes_into_raw(__b);
                         unsafe {
-                            *some_out = 1;
-                            *out_ptr = __p;
-                            *out_len = __l;
+                            *__some_out = 1;
+                            *__out_ptr = __p;
+                            *__out_len = __l;
                         }
                     }
-                    None => unsafe { *some_out = 0 },
+                    None => unsafe { *__some_out = 0 },
                 }
             },
         ),
@@ -965,14 +969,22 @@ fn meta_const_ident(name: &str) -> Ident {
 /// allowed). Methods are exported with [`export`] on an `impl` block. A
 /// `///` comment on the struct becomes the Lisp class docstring.
 #[proc_macro_attribute]
-pub fn handle(_attr: TokenStream, item: TokenStream) -> TokenStream {
+pub fn handle(attr: TokenStream, item: TokenStream) -> TokenStream {
+    if !attr.is_empty() {
+        return Error::new_spanned(
+            TokenStream2::from(attr),
+            "rulisp: #[rulisp::handle] takes no argument",
+        )
+        .to_compile_error()
+        .into();
+    }
     let item = parse_macro_input!(item as ItemStruct);
     let ty = &item.ident;
     let handle_doc = match doc_of(&item.attrs) {
         Some(d) => quote! { ::core::option::Option::Some(#d) },
         None => quote! { ::core::option::Option::None },
     };
-    let ty_str = ty.to_string();
+    let ty_str = ty.unraw().to_string();
     let snake = camel_to_snake(&ty_str);
     let kebab = snake_to_kebab(&snake);
     let free_symbol = format!("{snake}_free");
@@ -1047,15 +1059,17 @@ pub fn handle(_attr: TokenStream, item: TokenStream) -> TokenStream {
 /// }
 /// ```
 ///
-/// # Attribute grammar (inside an exported `impl`)
+/// # Attribute grammar
 ///
 /// | Attribute | Meaning |
 /// |---|---|
+/// | `#[rulisp::export(name = "…")]` | on a free fn: its Lisp name, in place of the kebab-cased Rust one; the C symbol keeps the Rust name |
+/// | `#[rulisp(name = "…")]` | the same on a method of an exported `impl` |
 /// | `#[rulisp(constructor)]` | an associated fn returning the handle type (or `Result` of it); Lisp name `make-<type>` |
 /// | `#[rulisp(constructor, name = "…")]` | the same with an explicit Lisp name — required for a second constructor, since duplicate Lisp names are a load-time error |
 ///
-/// Anything else — an unknown key, a non-string name, a name that would
-/// not read as one Lisp symbol, `name` on a non-constructor, a constructor
+/// Anything else — an unknown key, a non-string name, a name with
+/// whitespace or reader syntax, an argument on an exported `impl`, a constructor
 /// taking `&self`, `&mut self`, by-value `self`, `async fn` — is a compile error.
 ///
 /// # The type vocabulary (closed; BOUNDARY.md §11)
@@ -1075,14 +1089,31 @@ pub fn handle(_attr: TokenStream, item: TokenStream) -> TokenStream {
 /// Explicit lifetimes are rejected: a borrowed argument is valid for the
 /// duration of the call only. A `///` comment becomes the Lisp docstring.
 #[proc_macro_attribute]
-pub fn export(_attr: TokenStream, item: TokenStream) -> TokenStream {
+pub fn export(attr: TokenStream, item: TokenStream) -> TokenStream {
     let item2: TokenStream2 = item.clone().into();
     if let Ok(f) = syn::parse::<ItemFn>(item.clone()) {
-        match export_free_fn(&f) {
+        let mut name = None;
+        let args = syn::meta::parser(|meta| {
+            if meta.path.is_ident("name") {
+                parse_name(&meta, &mut name)
+            } else {
+                Err(meta.error("rulisp: unknown argument — expected `name = \"…\"`"))
+            }
+        });
+        match args.parse(attr).and_then(|()| export_free_fn(&f, name)) {
             Ok(extra) => quote! { #item2 #extra }.into(),
             Err(e) => e.to_compile_error().into(),
         }
     } else if let Ok(i) = syn::parse::<ItemImpl>(item) {
+        if !attr.is_empty() {
+            return Error::new_spanned(
+                TokenStream2::from(attr),
+                "rulisp: #[rulisp::export] takes no argument on an impl block — \
+                 #[rulisp(name = \"…\")] on a method names that method",
+            )
+            .to_compile_error()
+            .into();
+        }
         match export_impl(i) {
             Ok(ts) => ts.into(),
             Err(e) => e.to_compile_error().into(),
@@ -1142,13 +1173,17 @@ fn fn_params(sig: &syn::Signature, self_ty: Option<&Path>) -> Result<Vec<(String
                     ));
                 }
                 let self_ty = self_ty.ok_or_else(|| {
-                    Error::new(r.span(), "rulisp: self outside an exported impl block")
+                    Error::new(
+                        r.span(),
+                        "rulisp: a method is exported by #[rulisp::export] on its \
+                         impl block, and named by #[rulisp(name = \"…\")]",
+                    )
                 })?;
                 params.push(("self".to_string(), PTy::HandleRef(self_ty.clone())));
             }
             FnArg::Typed(t) => {
                 let name = match &*t.pat {
-                    Pat::Ident(p) => p.ident.to_string(),
+                    Pat::Ident(p) => p.ident.unraw().to_string(),
                     other => {
                         return Err(Error::new(
                             other.span(),
@@ -1163,13 +1198,37 @@ fn fn_params(sig: &syn::Signature, self_ty: Option<&Path>) -> Result<Vec<(String
     Ok(params)
 }
 
-fn export_free_fn(f: &ItemFn) -> Result<TokenStream2, Error> {
-    let name = f.sig.ident.to_string();
+/// `name = "…"`, the export's Lisp name: it must read as one token.
+fn parse_name(meta: &ParseNestedMeta, name: &mut Option<String>) -> Result<(), Error> {
+    if name.is_some() {
+        return Err(meta.error("rulisp: `name` is given twice"));
+    }
+    let lit: LitStr = meta.value()?.parse()?;
+    let v = lit.value();
+    let bad = v.is_empty()
+        || v.chars().any(|c| {
+            c.is_whitespace()
+                || c.is_control()
+                || matches!(c, ':' | '"' | '\\' | '(' | ')' | '|' | '#' | ';' | '\'' | '`' | ',')
+        });
+    if bad {
+        return Err(Error::new(
+            lit.span(),
+            "rulisp: `name` must be a non-empty Lisp symbol name without \
+             whitespace or reader syntax (e.g. \"make-bag-from\")",
+        ));
+    }
+    *name = Some(v);
+    Ok(())
+}
+
+fn export_free_fn(f: &ItemFn, lisp_name: Option<String>) -> Result<TokenStream2, Error> {
+    let name = f.sig.ident.unraw().to_string();
     let (ok_ty, err) = split_result(&f.sig.output);
     let exported = ExportedFn {
         doc: doc_of(&f.attrs),
         rust_name: name.clone(),
-        lisp_name: snake_to_kebab(&name),
+        lisp_name: lisp_name.unwrap_or_else(|| snake_to_kebab(&name)),
         symbol: name.clone(),
         params: fn_params(&f.sig, None)?,
         result: classify_result(ok_ty.as_ref(), false)?,
@@ -1197,6 +1256,7 @@ fn export_impl(mut i: ItemImpl) -> Result<TokenStream2, Error> {
         .last()
         .ok_or_else(|| Error::new(self_ty.span(), "rulisp: bad impl type"))?
         .ident
+        .unraw()
         .to_string();
     let snake = camel_to_snake(&ty_ident);
     let kebab = snake_to_kebab(&snake);
@@ -1206,72 +1266,46 @@ fn export_impl(mut i: ItemImpl) -> Result<TokenStream2, Error> {
 
     for item in &mut i.items {
         let ImplItem::Fn(m) = item else { continue };
-        // detect + strip #[rulisp(constructor)] / #[rulisp(constructor, name = "…")]
+        // detect + strip #[rulisp(constructor)], #[rulisp(name = "…")] and both
         let mut is_ctor = false;
-        let mut ctor_name: Option<LitStr> = None;
+        let mut name: Option<String> = None;
         let mut attr_err: Option<Error> = None;
         m.attrs.retain(|a| {
             if !a.path().is_ident("rulisp") {
                 return true;
             }
-            let mut ctor = false;
-            let mut name: Option<LitStr> = None;
+            let mut empty = true;
             let r = a.parse_nested_meta(|meta| {
+                empty = false;
                 if meta.path.is_ident("constructor") {
-                    ctor = true;
+                    is_ctor = true;
                     Ok(())
                 } else if meta.path.is_ident("name") {
-                    let lit: LitStr = meta.value()?.parse()?;
-                    name = Some(lit);
-                    Ok(())
+                    parse_name(&meta, &mut name)
                 } else {
                     Err(meta.error(
-                        "rulisp: unknown attribute key — expected `constructor` \
-                         or `constructor, name = \"…\"`",
+                        "rulisp: unknown attribute key — expected `constructor`, \
+                         `name = \"…\"` or both",
                     ))
                 }
             });
             if let Err(e) = r {
-                attr_err = Some(e);
-                return true;
-            }
-            if name.is_some() && !ctor {
-                attr_err = Some(Error::new(
+                attr_err.get_or_insert(e);
+            } else if empty {
+                attr_err.get_or_insert(Error::new(
                     a.span(),
-                    "rulisp: `name = …` is only meaningful on a constructor \
-                     (#[rulisp(constructor, name = \"make-…\")])",
+                    "rulisp: empty attribute — expected `constructor`, \
+                     `name = \"…\"` or both",
                 ));
-                return true;
             }
-            if ctor {
-                is_ctor = true;
-                ctor_name = name;
-                return false; // strip
-            }
-            true
+            false // strip
         });
         if let Some(e) = attr_err {
             return Err(e);
         }
-        // An explicit constructor name is a Lisp symbol name: it must read as
-        // one token in the generated package.
-        if let Some(lit) = &ctor_name {
-            let v = lit.value();
-            let bad = v.is_empty()
-                || v.chars().any(|c| {
-                    c.is_whitespace() || matches!(c, ':' | '"' | '\\' | '(' | ')' | '|' | '#' | ';' | '\'')
-                });
-            if bad {
-                return Err(Error::new(
-                    lit.span(),
-                    "rulisp: constructor name must be a non-empty Lisp symbol name \
-                     without whitespace or reader syntax (e.g. \"make-bag-from\")",
-                ));
-            }
-        }
 
         let method = m.sig.ident.clone();
-        let mname = method.to_string();
+        let mname = method.unraw().to_string();
         // A constructor's shim calls `<Type>::method(args)` — there is no
         // receiver to pass, so `&self` here would silently drop it and hand
         // the author a raw E0061 from inside generated code.
@@ -1287,11 +1321,11 @@ fn export_impl(mut i: ItemImpl) -> Result<TokenStream2, Error> {
         let exported = ExportedFn {
             doc: doc_of(&m.attrs),
             rust_name: format!("{ty_ident}::{mname}"),
-            lisp_name: if let Some(lit) = &ctor_name {
+            lisp_name: if let Some(name) = name {
                 // two constructors on one type both derive make-<type>, and
                 // duplicate lisp names are a load-time error — the explicit
                 // name is what makes a second constructor expressible
-                lit.value()
+                name
             } else if is_ctor {
                 format!("make-{kebab}")
             } else {
@@ -1391,11 +1425,11 @@ fn meta_path(p: &Path) -> Result<TokenStream2, Error> {
     let segs: Vec<&Ident> = p.segments.iter().map(|s| &s.ident).collect();
     match segs.as_slice() {
         [f] => {
-            let c = meta_const_ident(&f.to_string());
+            let c = meta_const_ident(&f.unraw().to_string());
             Ok(quote! { #c })
         }
         [ty, m] => {
-            let c = meta_const_ident(&m.to_string());
+            let c = meta_const_ident(&m.unraw().to_string());
             Ok(quote! { #ty::#c })
         }
         _ => Err(Error::new(
@@ -1447,7 +1481,7 @@ pub fn module(input: TokenStream) -> TokenStream {
     // it here would stop a crate that compiled from compiling.
     let (on_dump_meta, on_dump_guard) = match &input.on_dump {
         Some(f) => {
-            let sym = f.to_string();
+            let sym = f.unraw().to_string();
             if !input.fns.iter().any(|p| p.is_ident(f)) {
                 return Error::new(
                     f.span(),
